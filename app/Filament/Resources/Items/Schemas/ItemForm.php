@@ -53,6 +53,7 @@ class ItemForm
                         // set master items id
                         if (blank($name) || blank($state)) {
                             $set('master_items_id', null);
+
                             return;
                         }
                         $masterId = MasterItem::query()
@@ -74,9 +75,6 @@ class ItemForm
                     ->numeric()
                     ->default(0)
                     ->required(),
-
-                Hidden::make('status')
-                    ->default('wait'),
             ])
             ->columns(1);
     }
