@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('type');
             $table->string('unit');
             $table->integer('stock');
+            $table->string('status');
             $table->timestamps();
         });
     }
