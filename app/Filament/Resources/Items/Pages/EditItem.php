@@ -16,4 +16,10 @@ class EditItem extends EditRecord
             DeleteAction::make(),
         ];
     }
+
+    // redirect
+    protected function getRedirectUrl(): string
+    {
+        return $this->getResource()::getUrl('index');
+    }
 }

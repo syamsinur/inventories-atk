@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Filament\Resources\MasterItems;
+
+use App\Filament\Resources\MasterItems\Pages\CreateMasterItem;
+use App\Filament\Resources\MasterItems\Pages\EditMasterItem;
+use App\Filament\Resources\MasterItems\Pages\ListMasterItems;
+use App\Filament\Resources\MasterItems\Schemas\MasterItemForm;
+use App\Filament\Resources\MasterItems\Tables\MasterItemsTable;
+use App\Models\MasterItem;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+class MasterItemResource extends Resource
+{
+    protected static ?string $model = MasterItem::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    // sort
+    protected static ?int $navigationSort = 0; 
+
+    public static function form(Schema $schema): Schema
+    {
+        return MasterItemForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return MasterItemsTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListMasterItems::route('/'),
+            'create' => CreateMasterItem::route('/create'),
+            'edit' => EditMasterItem::route('/{record}/edit'),
+        ];
+    }
+}

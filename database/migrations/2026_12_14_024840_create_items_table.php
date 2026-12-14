@@ -13,6 +13,9 @@ return new class extends Migration
     {
         Schema::create('items', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('master_items_id')->constrained(
+                table: 'master_items', indexName: 'items_id'
+            )->cascadeOnDelete();
             $table->string('name');
             $table->string('type');
             $table->string('unit');
