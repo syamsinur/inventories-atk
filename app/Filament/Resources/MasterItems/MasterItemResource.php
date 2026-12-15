@@ -18,6 +18,15 @@ class MasterItemResource extends Resource
 {
     protected static ?string $model = MasterItem::class;
 
+    // navigation label
+    protected static ?string $navigationLabel = 'Master Barang';
+
+    // model label
+    protected static ?string $modelLabel = 'Master Barang';
+
+    // plural model label
+    protected static ?string $pluralModelLabel = 'Master Barang';
+
     // icon
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 

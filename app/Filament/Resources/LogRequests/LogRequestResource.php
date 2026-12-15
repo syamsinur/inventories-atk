@@ -17,12 +17,16 @@ class LogRequestResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
+    // sort
     protected static ?int $navigationSort = 3;
 
+    // navigation label
     protected static ?string $navigationLabel = 'Log Barang';
 
+    // model label
     protected static ?string $modelLabel = 'Log Barang';
 
+    // plural model label
     protected static ?string $pluralModelLabel = 'Log Barang';
 
     public static function canCreate(): bool

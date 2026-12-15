@@ -19,6 +19,15 @@ class RequestItemResource extends Resource
 {
     protected static ?string $model = RequestItem::class;
 
+    // navigation label
+    protected static ?string $navigationLabel = 'Permintaan Barang';
+
+    // model label
+    protected static ?string $modelLabel = 'Permintaan Barang';
+
+    // plural model label
+    protected static ?string $pluralModelLabel = 'Permintaan Barang';
+    
     // icon
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 

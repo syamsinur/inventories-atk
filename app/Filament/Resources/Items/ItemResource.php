@@ -18,6 +18,15 @@ class ItemResource extends Resource
 {
     protected static ?string $model = Item::class;
 
+    // navigation label
+    protected static ?string $navigationLabel = 'Daftar Barang';
+
+    // model label
+    protected static ?string $modelLabel = 'Daftar Barang';
+
+    // plural model label
+    protected static ?string $pluralModelLabel = 'Daftar Barang';
+
     // icon
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
