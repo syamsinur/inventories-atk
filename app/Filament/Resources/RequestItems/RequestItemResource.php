@@ -6,6 +6,7 @@ use App\Filament\Resources\RequestItems\Pages\CreateRequestItem;
 use App\Filament\Resources\RequestItems\Pages\EditRequestItem;
 use App\Filament\Resources\RequestItems\Pages\ListRequestItems;
 use App\Filament\Resources\RequestItems\Schemas\RequestItemForm;
+use App\Filament\Resources\RequestItems\Schemas\RequestItemInfolist;
 use App\Filament\Resources\RequestItems\Tables\RequestItemsTable;
 use App\Models\RequestItem;
 use BackedEnum;
@@ -22,11 +23,16 @@ class RequestItemResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
     // sort
-    protected static ?int $navigationSort = 2; 
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {
         return RequestItemForm::configure($schema);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return RequestItemInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

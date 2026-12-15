@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['master_items_id', 'stock'])]
 class Item extends Model
 {
-
     // relation to master item
     public function master_item(): BelongsTo
     {
@@ -21,5 +20,11 @@ class Item extends Model
     public function detail_requests(): HasMany
     {
         return $this->hasMany(DetailRequest::class, 'item_id');
+    }
+
+    // relation to log request
+    public function logs(): HasMany
+    {
+        return $this->hasMany(LogRequest::class, 'item_id');
     }
 }

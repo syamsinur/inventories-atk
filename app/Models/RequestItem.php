@@ -45,6 +45,12 @@ class RequestItem extends Model
         return $this->hasMany(DetailRequest::class, 'request_id');
     }
 
+    // relation to log request
+    public function logs(): HasMany
+    {
+        return $this->hasMany(LogRequest::class, 'request_id');
+    }
+
     protected static function booted(): void
     {
         static::creating(function (self $model): void {
@@ -60,7 +66,7 @@ class RequestItem extends Model
 
     public static function generateCodeRequest(): string
     {
-        $prefix = 'REQ-' . now()->format('Ym') . '-';
+        $prefix = 'REQ-'.now()->format('Ym').'-';
 
         $lastCode = static::query()
             ->where('code_request', 'like', $prefix.'%')
@@ -70,6 +76,6 @@ class RequestItem extends Model
 
         $lastNumber = $lastCode ? (int) substr($lastCode, strlen($prefix)) : 0;
 
-        return $prefix . str_pad((string) ($lastNumber + 1), 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) ($lastNumber + 1), 4, '0', STR_PAD_LEFT);
     }
 }
