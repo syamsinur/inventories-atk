@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\LogCategory;
+use App\Enums\RequestStatus;
 use App\Models\Item;
 use App\Models\LogRequest;
 use App\Models\RequestItem;
@@ -86,7 +87,7 @@ class StockMutationService
                 ->lockForUpdate()
                 ->findOrFail($requestItem->id);
 
-            if ($lockedRequest->status !== 'pending') {
+            if (! $lockedRequest->isPending()) {
                 throw new RuntimeException('Permintaan sudah diproses sebelumnya.');
             }
 
@@ -101,6 +102,7 @@ class StockMutationService
                 ->values();
 
             $items = Item::query()
+                ->withTrashed()
                 ->with('master_item')
                 ->whereIn('id', $itemIds)
                 ->orderBy('id')
@@ -113,6 +115,11 @@ class StockMutationService
 
                 if ($item === null) {
                     throw new RuntimeException("Barang dengan ID {$detail->item_id} tidak ditemukan.");
+                }
+
+                if ($item->trashed()) {
+                    $label = $this->formatItemLabel($item);
+                    throw new RuntimeException("Barang {$label} sudah dihapus/dinonaktifkan sehingga tidak dapat disetujui.");
                 }
 
                 if ((int) $item->stock < (int) $detail->qty) {
@@ -147,7 +154,7 @@ class StockMutationService
                 ]);
             }
 
-            $lockedRequest->status = 'approved';
+            $lockedRequest->status = RequestStatus::Approved;
             $lockedRequest->reviewed_by = $actorId;
             $lockedRequest->reviewed_at = now();
             $lockedRequest->save();
@@ -164,13 +171,13 @@ class StockMutationService
                 ->lockForUpdate()
                 ->findOrFail($requestItem->id);
 
-            if ($lockedRequest->status !== 'pending') {
+            if (! $lockedRequest->isPending()) {
                 throw new RuntimeException('Permintaan sudah diproses sebelumnya.');
             }
 
             $actorId = $reviewerId ?? auth()->id();
 
-            $lockedRequest->status = 'rejected';
+            $lockedRequest->status = RequestStatus::Rejected;
             $lockedRequest->rejected_reason = $reason;
             $lockedRequest->reviewed_by = $actorId;
             $lockedRequest->reviewed_at = now();

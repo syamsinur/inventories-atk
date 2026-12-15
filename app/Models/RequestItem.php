@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\RequestStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 #[Fillable([
     'code_request',
@@ -19,12 +21,27 @@ use Illuminate\Support\Facades\DB;
 ])]
 class RequestItem extends Model
 {
-    // casting
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'status' => RequestStatus::Pending->value,
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
+            'status' => RequestStatus::class,
             'reviewed_at' => 'datetime',
         ];
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === RequestStatus::Pending;
     }
 
     // relation to user
@@ -54,6 +71,20 @@ class RequestItem extends Model
     protected static function booted(): void
     {
         static::creating(function (self $model): void {
+            if (blank($model->user_id)) {
+                $userId = auth()->id() ?? User::query()->value('id');
+
+                if ($userId === null) {
+                    throw new RuntimeException('Tidak ada akun user yang tersedia sebagai pengaju.');
+                }
+
+                $model->user_id = $userId;
+            }
+
+            if (blank($model->status)) {
+                $model->status = RequestStatus::Pending;
+            }
+
             if (filled($model->code_request)) {
                 return;
             }
@@ -70,7 +101,7 @@ class RequestItem extends Model
 
         $lastCode = static::query()
             ->where('code_request', 'like', $prefix.'%')
-            ->orderByDesc('id')
+            ->orderByDesc('code_request')
             ->lockForUpdate()
             ->value('code_request');
 

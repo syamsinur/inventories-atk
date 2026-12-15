@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\RequestItems;
 
+use App\Enums\RequestStatus;
 use App\Filament\Resources\RequestItems\Pages\CreateRequestItem;
 use App\Filament\Resources\RequestItems\Pages\EditRequestItem;
 use App\Filament\Resources\RequestItems\Pages\ListRequestItems;
@@ -14,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class RequestItemResource extends Resource
 {
@@ -27,7 +29,7 @@ class RequestItemResource extends Resource
 
     // plural model label
     protected static ?string $pluralModelLabel = 'Permintaan Barang';
-    
+
     // icon
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
@@ -36,9 +38,26 @@ class RequestItemResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('status', 'pending')->count();
+        $count = static::getModel()::query()
+            ->where('status', RequestStatus::Pending)
+            ->count();
 
         return $count > 0 ? (string) $count : null;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof RequestItem && $record->isPending();
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return $record instanceof RequestItem && $record->isPending();
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
     }
 
     public static function form(Schema $schema): Schema

@@ -6,6 +6,8 @@ use App\Filament\Resources\Items\ItemResource;
 use App\Models\Item;
 use App\Services\StockMutationService;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,12 @@ class EditItem extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->visible(fn (): bool => $this->record instanceof Item && ! $this->record->trashed()),
+            RestoreAction::make()
+                ->before(fn (Item $record) => $record->master_item()->withTrashed()->first()?->restore()),
+            ForceDeleteAction::make()
+                ->visible(fn (): bool => $this->record instanceof Item && $this->record->trashed() && $this->record->canBeForceDeleted()),
         ];
     }
 

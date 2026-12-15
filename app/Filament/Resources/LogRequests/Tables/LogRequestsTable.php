@@ -69,13 +69,20 @@ class LogRequestsTable
                     ->label('Barang')
                     ->searchable()
                     ->options(fn (): array => Item::query()
+                        ->withTrashed()
                         ->with('master_item')
                         ->get()
-                        ->mapWithKeys(fn (Item $item): array => [
-                            $item->id => $item->master_item !== null
+                        ->mapWithKeys(function (Item $item): array {
+                            $label = $item->master_item !== null
                                 ? "{$item->master_item->name} {$item->master_item->type} ({$item->master_item->unit})"
-                                : "Item #{$item->id}",
-                        ])
+                                : "Item #{$item->id}";
+
+                            if ($item->trashed()) {
+                                $label .= ' [Terhapus]';
+                            }
+
+                            return [$item->id => $label];
+                        })
                         ->all()
                     ),
                 Filter::make('created_at')

@@ -2,16 +2,17 @@
 
 namespace App\Filament\Resources\RequestItems\Schemas;
 
+use App\Models\DetailRequest;
 use App\Models\Item;
 use App\Models\MasterItem;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\Eloquent\Builder;
 
 class RequestItemForm
 {
@@ -24,76 +25,101 @@ class RequestItemForm
                     ->disabled()
                     ->dehydrated(false)
                     ->hiddenOn('create'),
-                Hidden::make('user_id')
-                    ->default(1)
-                    ->required(),
                 Repeater::make('details')
                     ->label('Barang Diminta')
-                    ->relationship('details')
+                    ->helperText('Barang yang sama tidak dapat dipilih dua kali dalam satu permintaan, ubah kolom Jumlah jika ingin menambah.')
+                    ->relationship(
+                        'details',
+                        modifyQueryUsing: fn (Builder $query): Builder => $query->with('item.master_item'),
+                    )
                     ->columnSpanFull()
                     ->schema([
                         Select::make('name')
                             ->label('Nama Barang')
                             ->options(fn () => MasterItem::query()
                                 ->whereHas('items')
+                                ->distinct()
                                 ->orderBy('name')
                                 ->pluck('name', 'name')
-                                ->unique()
                             )
                             ->searchable()
                             ->live()
                             ->dehydrated(false)
-                            ->afterStateHydrated(function (Select $component, ?string $state, $record): void {
-                                if (blank($state) && $record?->master_item) {
-                                    $component->state($record->master_item->name); // set value select
+                            ->afterStateHydrated(function (Select $component, ?string $state, ?DetailRequest $record): void {
+                                $masterName = $record?->item?->master_item?->name;
+
+                                if (blank($state) && filled($masterName)) {
+                                    $component->state($masterName);
                                 }
                             })
-                            ->afterStateUpdated(fn (Set $set) => $set('type', null)) // set type null jika isi form di update
+                            ->afterStateUpdated(fn (Set $set): mixed => $set('item_id', null))
                             ->required(),
                         Select::make('item_id')
                             ->label('Jenis Barang')
-                            ->options(function (Get $get) {
+                            ->options(function (Get $get, Select $component) {
                                 $name = $get('name');
 
                                 if (blank($name)) {
                                     return [];
                                 }
 
+                                $repeater = $component->getParentRepeater();
+                                $currentValue = $component->getRawState();
+
+                                $selectedSiblingIds = $repeater
+                                    ? collect($repeater->getRawState())
+                                        ->pluck('item_id')
+                                        ->filter(fn (mixed $id): bool => filled($id) && (string) $id !== (string) $currentValue)
+                                        ->map(fn (mixed $id): int => (int) $id)
+                                        ->all()
+                                    : [];
+
                                 return Item::query()
                                     ->with('master_item')
-                                    ->whereHas('master_item', fn ($q) => $q->where('name', $name))
+                                    ->whereHas('master_item', fn (Builder $query): Builder => $query->where('name', $name))
                                     ->get()
-                                    ->mapWithKeys(fn (Item $item) => [
-                                        $item->id => "{$item->master_item->type} ({$item->master_item->unit}) - Stok: {$item->stock}"
-                                    ]);
+                                    ->sortBy(fn (Item $item): string => "{$item->master_item?->type}-{$item->master_item?->unit}")
+                                    ->mapWithKeys(function (Item $item) use ($selectedSiblingIds): array {
+                                        $label = "{$item->master_item?->type} ({$item->master_item?->unit}) - Stok: {$item->stock}";
+
+                                        if (in_array($item->id, $selectedSiblingIds, true)) {
+                                            $label .= ' (Sudah dipilih)';
+                                        }
+
+                                        return [$item->id => $label];
+                                    });
                             })
                             ->searchable()
                             ->live()
-                            ->disabled(fn (Get $get): bool => blank($get('name'))) // disable ketika name belum diset
+                            ->distinct()
+                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                            ->exists('items', 'id')
+                            ->disabled(fn (Get $get): bool => blank($get('name')))
                             ->required(),
                         TextInput::make('qty')
                             ->label('Jumlah')
                             ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(fn (Get $get): ?int => filled($get('item_id'))
+                                ? (int) Item::query()->whereKey($get('item_id'))->value('stock')
+                                : null
+                            )
                             ->default(1)
                             ->extraInputAttributes([
                                 'min' => 1,
                                 'onkeydown' => "if (['-', 'e', 'E'].includes(event.key)) event.preventDefault();",
-                                'oninput' => "if (this.value !== '' && Number(this.value) < 0) this.value = 0;",
+                                'oninput' => "if (this.value !== '' && Number(this.value) < 1) this.value = 1;",
                             ])
                             ->required(),
                     ])
                     ->columns(3)
                     ->minItems(1),
-                TextInput::make('keperluan')
-                ->label('Keperluan')
-                ->required(),
-
-                Hidden::make('rejected_reason')
-                    ->label('Alasan Penolakan')
-                    ->default(null),
-
-                Hidden::make('status')
-                    ->default('pending'),
+                Textarea::make('keperluan')
+                    ->label('Keperluan')
+                    ->rows(3)
+                    ->columnSpanFull()
+                    ->required(),
             ]);
     }
 }

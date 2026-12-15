@@ -2,35 +2,47 @@
 
 namespace App\Filament\Resources\MasterItems\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
+use App\Models\MasterItem;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class MasterItemsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists([
+                'items',
+                'items as all_items_exists' => fn (Builder $subQuery): Builder => $subQuery->withTrashed(),
+            ]))
             ->columns([
                 TextColumn::make('name')
                     ->label('Nama Barang'),
                 TextColumn::make('type')
                     ->label('Jenis Barang'),
                 TextColumn::make('unit')
-                    ->label('Satuan')
+                    ->label('Satuan'),
             ])
             ->filters([
-                //
+                TrashedFilter::make(),
             ])
+            ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (MasterItem $record): bool => ! $record->trashed()),
+                DeleteAction::make()
+                    ->visible(fn (MasterItem $record): bool => ! $record->trashed() && $record->canBeDeleted()),
+                RestoreAction::make(),
+                ForceDeleteAction::make()
+                    ->visible(fn (MasterItem $record): bool => $record->trashed() && $record->canBeForceDeleted()),
             ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->toolbarActions([]);
     }
 }

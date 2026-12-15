@@ -15,9 +15,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('master_items_id')
                 ->constrained(table: 'master_items', indexName: 'fk_items_master_items_id')
-                ->cascadeOnDelete();
+                ->restrictOnDelete();
             $table->unsignedInteger('stock')->default(0);
             $table->timestamps();
+            $table->softDeletes();
 
             $table->unique('master_items_id');
         });

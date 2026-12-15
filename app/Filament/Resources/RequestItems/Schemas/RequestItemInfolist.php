@@ -23,13 +23,7 @@ class RequestItemInfolist
                             ->label('Kode Permintaan'),
                         TextEntry::make('status')
                             ->label('Status')
-                            ->badge()
-                            ->color(fn (string $state): string => match ($state) {
-                                'pending' => 'warning',
-                                'approved' => 'success',
-                                'rejected' => 'danger',
-                                default => 'gray',
-                            }),
+                            ->badge(),
                         TextEntry::make('user.name')
                             ->label('Pengaju')
                             ->placeholder('-'),
@@ -43,12 +37,12 @@ class RequestItemInfolist
                         TextEntry::make('reviewer.name')
                             ->label('Ditinjau Oleh')
                             ->placeholder('-')
-                            ->visible(fn (RequestItem $record): bool => $record->status !== 'pending'),
+                            ->visible(fn (RequestItem $record): bool => ! $record->isPending()),
                         TextEntry::make('reviewed_at')
                             ->label('Waktu Tinjau')
                             ->dateTime('d M Y H:i')
                             ->placeholder('-')
-                            ->visible(fn (RequestItem $record): bool => $record->status !== 'pending'),
+                            ->visible(fn (RequestItem $record): bool => ! $record->isPending()),
                         TextEntry::make('rejected_reason')
                             ->label('Alasan Penolakan')
                             ->columnSpanFull()

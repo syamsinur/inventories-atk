@@ -9,6 +9,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['request_id', 'item_id', 'qty'])]
 class DetailRequest extends Model
 {
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'qty' => 'integer',
+        ];
+    }
+
     // relation to request item
     public function request_item(): BelongsTo
     {
@@ -18,6 +30,6 @@ class DetailRequest extends Model
     // relation to items
     public function item(): BelongsTo
     {
-        return $this->belongsTo(Item::class, 'item_id');
+        return $this->belongsTo(Item::class, 'item_id')->withTrashed();
     }
 }
