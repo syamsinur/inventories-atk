@@ -17,6 +17,9 @@ class MasterItemForm
                     ->required(),
                 TextInput::make('type')
                     ->label('Jenis Barang')
+                    ->required(),
+                TextInput::make('unit')
+                    ->label('Satuan')
                     ->required()
             ])
             ->columns(1);

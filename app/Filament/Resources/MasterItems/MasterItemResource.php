@@ -18,7 +18,8 @@ class MasterItemResource extends Resource
 {
     protected static ?string $model = MasterItem::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    // icon
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
     // sort
     protected static ?int $navigationSort = 0; 

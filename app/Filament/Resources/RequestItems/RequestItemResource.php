@@ -18,7 +18,11 @@ class RequestItemResource extends Resource
 {
     protected static ?string $model = RequestItem::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    // icon
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
+
+    // sort
+    protected static ?int $navigationSort = 2; 
 
     public static function form(Schema $schema): Schema
     {

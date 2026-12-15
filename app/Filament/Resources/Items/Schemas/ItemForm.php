@@ -25,15 +25,18 @@ class ItemForm
                     )
                     ->searchable()
                     ->live()
-                    ->afterStateHydrated(function (Set $set): void {
-                        $set('type', null);
-                        $set('master_items_id', null);
+                    ->dehydrated(false)
+                    ->afterStateHydrated(function (Select $component, ?string $state, $record): void {
+                        if (blank($state) && $record?->master_item) {
+                            $component->state($record->master_item->name); // set value select
+                        }
                     })
+                    ->afterStateUpdated(fn (Set $set) => $set('master_items_id', null)) // set master_items_id null jika isi form di update
                     ->required(),
-                Select::make('type')
+                Select::make('master_items_id')
                     ->label('Jenis Barang')
                     ->options(function (Get $get) {
-                        $name = $get('name');
+                        $name = $get('name'); // get name dari field name di atas
 
                         if (blank($name)) {
                             return [];
@@ -42,34 +45,15 @@ class ItemForm
                         return MasterItem::query()
                             ->where('name', $name)
                             ->orderBy('type')
-                            ->pluck('type', 'type');
+                            ->orderBy('unit')
+                            ->get()
+                            ->mapWithKeys(fn (MasterItem $item) => [
+                                $item->id => "{$item->type} - {$item->unit}"
+                            ]);
                     })
                     ->searchable()
-                    ->live()
-                    ->disabled(fn (Get $get): bool => blank($get('name'))) // disable when name not set
-                    ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
-                        $name = $get('name');
-
-                        // set master items id
-                        if (blank($name) || blank($state)) {
-                            $set('master_items_id', null);
-
-                            return;
-                        }
-                        $masterId = MasterItem::query()
-                            ->where('name', $name)
-                            ->where('type', $state)
-                            ->value('id');
-
-                        $set('master_items_id', $masterId);
-                    })
+                    ->disabled(fn (Get $get): bool => blank($get('name'))) // disable ketika name belum diset
                     ->required(),
-                Hidden::make('master_items_id')
-                    ->required(),
-                TextInput::make('unit')
-                    ->label('Satuan')
-                    ->required(),
-
                 TextInput::make('stock')
                     ->label('Stok')
                     ->numeric()

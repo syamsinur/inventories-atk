@@ -14,12 +14,8 @@ return new class extends Migration
         Schema::create('request_items', function (Blueprint $table) {
             $table->id();
             $table->string('code_request', 30)->unique();
-            $table->foreignId('user_id')->nullable()->constrained('users')->restrictOnDelete();
-            $table->string('name');
-            $table->string('type');
-            $table->string('unit');
-            $table->integer('qty');
-            $table->text('keperluan')->nullable();
+            $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
+            $table->text('keperluan');
             $table->string('status', 20)->default('pending');
             $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('reviewed_at')->nullable();

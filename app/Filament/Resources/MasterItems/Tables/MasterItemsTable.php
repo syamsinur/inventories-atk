@@ -17,7 +17,9 @@ class MasterItemsTable
                 TextColumn::make('name')
                     ->label('Nama Barang'),
                 TextColumn::make('type')
-                    ->label('Jenis Barang')
+                    ->label('Jenis Barang'),
+                TextColumn::make('unit')
+                    ->label('Satuan')
             ])
             ->filters([
                 //

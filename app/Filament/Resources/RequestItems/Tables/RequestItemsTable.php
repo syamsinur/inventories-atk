@@ -18,19 +18,19 @@ class RequestItemsTable
                     ->label('Kode Permintaan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('name')
+                TextColumn::make('details.item.master_item.name')
                     ->label('Nama Barang')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('type')
+                TextColumn::make('details.item.master_item.type')
                     ->label('Tipe Barang')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('unit')
+                TextColumn::make('details.item.master_item.unit')
                     ->label('Satuan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('qty')
+                TextColumn::make('details.qty')
                     ->label('Jumlah')
                     ->searchable()
                     ->sortable(),

@@ -5,15 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'code_request',
     'user_id',
-    'name',
-    'type',
-    'unit',
-    'qty',
     'keperluan',
     'status',
     'reviewed_by',
@@ -22,16 +19,7 @@ use Illuminate\Support\Facades\DB;
 ])]
 class RequestItem extends Model
 {
-    /** @var array<string, mixed> */
-    protected $attributes = [
-        'status' => 'pending',
-    ];
-
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    // casting
     protected function casts(): array
     {
         return [
@@ -39,14 +27,22 @@ class RequestItem extends Model
         ];
     }
 
+    // relation to user
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    // relation to user (as reviewer)
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    // relation to detail request
+    public function details(): HasMany
+    {
+        return $this->hasMany(DetailRequest::class, 'request_id');
     }
 
     protected static function booted(): void
@@ -64,7 +60,7 @@ class RequestItem extends Model
 
     public static function generateCodeRequest(): string
     {
-        $prefix = 'REQ-'.now()->format('Ym').'-';
+        $prefix = 'REQ-' . now()->format('Ym') . '-';
 
         $lastCode = static::query()
             ->where('code_request', 'like', $prefix.'%')
@@ -72,10 +68,8 @@ class RequestItem extends Model
             ->lockForUpdate()
             ->value('code_request');
 
-        $lastNumber = $lastCode
-            ? (int) substr($lastCode, strlen($prefix))
-            : 0;
+        $lastNumber = $lastCode ? (int) substr($lastCode, strlen($prefix)) : 0;
 
-        return $prefix.str_pad((string) ($lastNumber + 1), 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) ($lastNumber + 1), 4, '0', STR_PAD_LEFT);
     }
 }

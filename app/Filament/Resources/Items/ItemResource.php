@@ -18,6 +18,7 @@ class ItemResource extends Resource
 {
     protected static ?string $model = Item::class;
 
+    // icon
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     // sort

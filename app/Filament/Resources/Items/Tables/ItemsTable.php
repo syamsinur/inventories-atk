@@ -14,11 +14,11 @@ class ItemsTable
     {
         return $table
             ->columns([
-                TextColumn::make('name')
+                TextColumn::make('master_item.name')
                     ->label('Nama Barang'),
-                TextColumn::make('type')
+                TextColumn::make('master_item.type')
                     ->label('Jenis Barang'),
-                TextColumn::make('unit')
+                TextColumn::make('master_item.unit')
                     ->label('Satuan'),
                 TextColumn::make('stock')
                     ->label('Stok')

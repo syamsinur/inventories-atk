@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'type'])]
+#[Fillable(['name', 'type', 'unit'])]
 class MasterItem extends Model
 {
-    public function list_items(): HasMany
+    // relation to item
+    public function items(): HasMany
     {
         return $this->hasMany(Item::class, 'master_items_id');
     }

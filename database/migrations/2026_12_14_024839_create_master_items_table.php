@@ -15,7 +15,10 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('type');
+            $table->string('unit');
             $table->timestamps();
+
+            $table->unique(['name', 'type', 'unit']);
         });
     }
 

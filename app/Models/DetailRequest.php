@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable(['request_id', 'item_id', 'qty'])]
+class DetailRequest extends Model
+{
+    // relation to request item
+    public function request_item(): BelongsTo
+    {
+        return $this->belongsTo(RequestItem::class, 'request_id');
+    }
+
+    // relation to items
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(Item::class, 'item_id');
+    }
+}

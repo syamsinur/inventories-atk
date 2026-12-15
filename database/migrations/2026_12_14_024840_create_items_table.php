@@ -13,14 +13,13 @@ return new class extends Migration
     {
         Schema::create('items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('master_items_id')->constrained(
-                table: 'master_items', indexName: 'items_id'
-            )->cascadeOnDelete();
-            $table->string('name');
-            $table->string('type');
-            $table->string('unit');
-            $table->integer('stock');
+            $table->foreignId('master_items_id')
+                ->constrained(table: 'master_items', indexName: 'fk_items_master_items_id')
+                ->cascadeOnDelete();
+            $table->unsignedInteger('stock')->default(0);
             $table->timestamps();
+
+            $table->unique('master_items_id');
         });
     }
 
