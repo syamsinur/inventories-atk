@@ -14,7 +14,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ItemResource extends Resource
@@ -42,26 +41,6 @@ class ItemResource extends Resource
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return $record instanceof Item && $record->canBeDeleted();
-    }
-
-    public static function canDeleteAny(): bool
-    {
-        return false;
-    }
-
-    public static function canForceDelete(Model $record): bool
-    {
-        return $record instanceof Item && $record->trashed() && $record->canBeForceDeleted();
-    }
-
-    public static function canForceDeleteAny(): bool
-    {
-        return false;
     }
 
     public static function form(Schema $schema): Schema

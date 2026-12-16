@@ -17,10 +17,11 @@ class EditMasterItem extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->visible(fn (): bool => $this->record instanceof MasterItem && ! $this->record->trashed() && $this->record->canBeDeleted()),
-            RestoreAction::make(),
+                ->visible(fn (): bool => auth()->user()?->can('delete', $this->record) ?? false),
+            RestoreAction::make()
+                ->visible(fn (): bool => $this->record instanceof MasterItem && $this->record->trashed() && (auth()->user()?->can('restore', $this->record) ?? false)),
             ForceDeleteAction::make()
-                ->visible(fn (): bool => $this->record instanceof MasterItem && $this->record->trashed() && $this->record->canBeForceDeleted()),
+                ->visible(fn (): bool => auth()->user()?->can('forceDelete', $this->record) ?? false),
         ];
     }
 

@@ -37,11 +37,12 @@ class EditItem extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->visible(fn (): bool => $this->record instanceof Item && ! $this->record->trashed()),
+                ->visible(fn (): bool => auth()->user()?->can('delete', $this->record) ?? false),
             RestoreAction::make()
+                ->visible(fn (): bool => $this->record instanceof Item && $this->record->trashed() && (auth()->user()?->can('restore', $this->record) ?? false))
                 ->before(fn (Item $record) => $record->master_item()->withTrashed()->first()?->restore()),
             ForceDeleteAction::make()
-                ->visible(fn (): bool => $this->record instanceof Item && $this->record->trashed() && $this->record->canBeForceDeleted()),
+                ->visible(fn (): bool => auth()->user()?->can('forceDelete', $this->record) ?? false),
         ];
     }
 

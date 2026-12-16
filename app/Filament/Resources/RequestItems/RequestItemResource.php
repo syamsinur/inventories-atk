@@ -15,7 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 
 class RequestItemResource extends Resource
 {
@@ -36,28 +36,26 @@ class RequestItemResource extends Resource
     // sort
     protected static ?int $navigationSort = 2;
 
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        // Pegawai hanya dapat melihat pengajuan miliknya sendiri.
+        if ($user !== null && ! $user->isAdmin()) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query;
+    }
+
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::query()
+        $count = static::getEloquentQuery()
             ->where('status', RequestStatus::Pending)
             ->count();
 
         return $count > 0 ? (string) $count : null;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return $record instanceof RequestItem && $record->isPending();
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return $record instanceof RequestItem && $record->isPending();
-    }
-
-    public static function canDeleteAny(): bool
-    {
-        return false;
     }
 
     public static function form(Schema $schema): Schema

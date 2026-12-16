@@ -36,12 +36,13 @@ class MasterItemsTable
             ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
             ->recordActions([
                 EditAction::make()
-                    ->visible(fn (MasterItem $record): bool => ! $record->trashed()),
+                    ->visible(fn (MasterItem $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false)),
                 DeleteAction::make()
-                    ->visible(fn (MasterItem $record): bool => ! $record->trashed() && $record->canBeDeleted()),
-                RestoreAction::make(),
+                    ->visible(fn (MasterItem $record): bool => auth()->user()?->can('delete', $record) ?? false),
+                RestoreAction::make()
+                    ->visible(fn (MasterItem $record): bool => $record->trashed() && (auth()->user()?->can('restore', $record) ?? false)),
                 ForceDeleteAction::make()
-                    ->visible(fn (MasterItem $record): bool => $record->trashed() && $record->canBeForceDeleted()),
+                    ->visible(fn (MasterItem $record): bool => auth()->user()?->can('forceDelete', $record) ?? false),
             ])
             ->toolbarActions([]);
     }

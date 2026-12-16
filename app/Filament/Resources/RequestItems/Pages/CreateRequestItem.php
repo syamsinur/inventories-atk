@@ -4,9 +4,7 @@ namespace App\Filament\Resources\RequestItems\Pages;
 
 use App\Enums\RequestStatus;
 use App\Filament\Resources\RequestItems\RequestItemResource;
-use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
-use RuntimeException;
 
 class CreateRequestItem extends CreateRecord
 {
@@ -14,15 +12,12 @@ class CreateRequestItem extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $userId = auth()->id() ?? User::query()->value('id');
-
-        if ($userId === null) {
-            throw new RuntimeException('Tidak ada akun user yang tersedia sebagai pengaju.');
-        }
+        // Wajib ada user yang terautentikasi sebagai pemilik pengajuan.
+        abort_unless(auth()->check(), 403);
 
         unset($data['reviewed_by'], $data['reviewed_at'], $data['rejected_reason']);
 
-        $data['user_id'] = $userId;
+        $data['user_id'] = auth()->id();
         $data['status'] = RequestStatus::Pending->value;
 
         return $data;

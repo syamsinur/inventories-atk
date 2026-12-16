@@ -19,6 +19,8 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
+use Livewire\Component;
 use RuntimeException;
 
 class RequestItemsTable
@@ -120,75 +122,80 @@ class RequestItemsTable
                             );
                     }),
             ])
-            ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))->recordActions([
-                        ViewAction::make()
-                            ->label('Detail')
-                            ->modalHeading(fn (RequestItem $record): string => "Detail Permintaan {$record->code_request}")
-                            ->modalWidth('2xl'),
-                        Action::make('approve')
-                            ->label('Approve')
-                            ->icon(Heroicon::OutlinedCheckCircle)
-                            ->color('success')
-                            ->requiresConfirmation()
-                            ->modalHeading('Setujui Permintaan Barang')
-                            ->modalDescription(fn (RequestItem $record): string => "Setujui permintaan {$record->code_request}? Stok barang terkait akan otomatis dikurangi dan dicatat di Log Barang.")
-                            ->modalSubmitActionLabel('Ya, Setujui')
-                            ->visible(fn (RequestItem $record): bool => $record->isPending())
-                            ->action(function (RequestItem $record, Component $livewire): void {
-                                try {
-                                    app(StockMutationService::class)->approveRequest($record);
-                                    $livewire->dispatch('refresh-sidebar');
+            ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
+            ->recordActions([
+                ViewAction::make()
+                    ->label('Detail')
+                    ->modalHeading(fn (RequestItem $record): string => "Detail Permintaan {$record->code_request}")
+                    ->modalWidth('2xl'),
+                Action::make('approve')
+                    ->label('Approve')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Setujui Permintaan Barang')
+                    ->modalDescription(fn (RequestItem $record): string => "Setujui permintaan {$record->code_request}? Stok barang terkait akan otomatis dikurangi dan dicatat di Log Barang.")
+                    ->modalSubmitActionLabel('Ya, Setujui')
+                    ->visible(fn (RequestItem $record): bool => auth()->user()?->can('approve', $record) ?? false)
+                    ->action(function (RequestItem $record, Component $livewire): void {
+                        abort_unless(auth()->user()?->can('approve', $record), 403);
 
-                                    Notification::make()
-                                        ->title('Permintaan disetujui')
-                                        ->body("Permintaan {$record->code_request} berhasil disetujui dan stok telah diperbarui.")
-                                        ->success()
-                                        ->send();
-                                } catch (RuntimeException $exception) {
-                                    Notification::make()
-                                        ->title('Gagal menyetujui permintaan')
-                                        ->body($exception->getMessage())
-                                        ->danger()
-                                        ->send();
-                                }
-                            }),
-                        Action::make('reject')
-                            ->label('Reject')
-                            ->icon(Heroicon::OutlinedXCircle)
-                            ->color('danger')
-                            ->modalHeading('Tolak Permintaan Barang')
-                            ->modalSubmitActionLabel('Tolak Permintaan')
-                            ->schema([
-                                Textarea::make('rejected_reason')
-                                    ->label('Alasan Penolakan')
-                                    ->rows(3)
-                                    ->required(),
-                            ])
-                            ->visible(fn (RequestItem $record): bool => $record->isPending())
-                            ->action(function (RequestItem $record, array $data, Component $livewire): void {
-                                try {
-                                    app(StockMutationService::class)->rejectRequest($record, $data['rejected_reason']);
-                                    $livewire->dispatch('refresh-sidebar');
+                        try {
+                            app(StockMutationService::class)->approveRequest($record);
+                            $livewire->dispatch('refresh-sidebar');
 
-                                    Notification::make()
-                                        ->title('Permintaan ditolak')
-                                        ->body("Permintaan {$record->code_request} telah ditolak.")
-                                        ->warning()
-                                        ->send();
-                                } catch (RuntimeException $exception) {
-                                    Notification::make()
-                                        ->title('Gagal menolak permintaan')
-                                        ->body($exception->getMessage())
-                                        ->danger()
-                                        ->send();
-                                }
-                            }),
-                        EditAction::make()
-                            ->visible(fn (RequestItem $record): bool => $record->isPending()),
-                        DeleteAction::make()
-                            ->visible(fn (RequestItem $record): bool => $record->isPending())
-                            ->after(fn (Component $livewire) => $livewire->dispatch('refresh-sidebar')),
+                            Notification::make()
+                                ->title('Permintaan disetujui')
+                                ->body("Permintaan {$record->code_request} berhasil disetujui dan stok telah diperbarui.")
+                                ->success()
+                                ->send();
+                        } catch (RuntimeException $exception) {
+                            Notification::make()
+                                ->title('Gagal menyetujui permintaan')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('reject')
+                    ->label('Reject')
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->modalHeading('Tolak Permintaan Barang')
+                    ->modalSubmitActionLabel('Tolak Permintaan')
+                    ->schema([
+                        Textarea::make('rejected_reason')
+                            ->label('Alasan Penolakan')
+                            ->rows(3)
+                            ->required(),
                     ])
+                    ->visible(fn (RequestItem $record): bool => auth()->user()?->can('reject', $record) ?? false)
+                    ->action(function (RequestItem $record, array $data, Component $livewire): void {
+                        abort_unless(auth()->user()?->can('reject', $record), 403);
+
+                        try {
+                            app(StockMutationService::class)->rejectRequest($record, $data['rejected_reason']);
+                            $livewire->dispatch('refresh-sidebar');
+
+                            Notification::make()
+                                ->title('Permintaan ditolak')
+                                ->body("Permintaan {$record->code_request} telah ditolak.")
+                                ->warning()
+                                ->send();
+                        } catch (RuntimeException $exception) {
+                            Notification::make()
+                                ->title('Gagal menolak permintaan')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                EditAction::make()
+                    ->visible(fn (RequestItem $record): bool => auth()->user()?->can('update', $record) ?? false),
+                DeleteAction::make()
+                    ->visible(fn (RequestItem $record): bool => auth()->user()?->can('delete', $record) ?? false)
+                    ->after(fn (Component $livewire) => $livewire->dispatch('refresh-sidebar')),
+            ])
             ->toolbarActions([]);
     }
 }

@@ -9,7 +9,6 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Model;
 
 class LogRequestResource extends Resource
 {
@@ -28,26 +27,6 @@ class LogRequestResource extends Resource
 
     // plural model label
     protected static ?string $pluralModelLabel = 'Log Barang';
-
-    public static function canCreate(): bool
-    {
-        return false;
-    }
-
-    public static function canEdit(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDelete(Model $record): bool
-    {
-        return false;
-    }
-
-    public static function canDeleteAny(): bool
-    {
-        return false;
-    }
 
     public static function table(Table $table): Table
     {
