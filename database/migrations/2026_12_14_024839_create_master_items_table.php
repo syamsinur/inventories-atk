@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('type');
             $table->string('unit');
             $table->timestamps();
+            $table->softDeletes();
 
             $table->unique(['name', 'type', 'unit']);
         });

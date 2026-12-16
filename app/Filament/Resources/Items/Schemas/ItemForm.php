@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Items\Schemas;
 
 use App\Models\MasterItem;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
@@ -48,10 +47,14 @@ class ItemForm
                             ->orderBy('unit')
                             ->get()
                             ->mapWithKeys(fn (MasterItem $item) => [
-                                $item->id => "{$item->type} - {$item->unit}"
+                                $item->id => "{$item->type} - {$item->unit}",
                             ]);
                     })
                     ->searchable()
+                    ->unique(table: 'items', column: 'master_items_id', ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'Barang ini sudah terdaftar di Daftar Barang atau berada di Data Terhapus. Silakan pulihkan dari filter Data Terhapus.',
+                    ])
                     ->disabled(fn (Get $get): bool => blank($get('name'))) // disable ketika name belum diset
                     ->required(),
                 TextInput::make('stock')
