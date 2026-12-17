@@ -65,7 +65,7 @@ class MasterItemResource extends Resource
         return [
             'index' => ListMasterItems::route('/'),
             'create' => CreateMasterItem::route('/create'),
-            'edit' => EditMasterItem::route('/{record}/edit'),
+            // 'edit' => EditMasterItem::route('/{record}/edit'),
         ];
     }
 }
