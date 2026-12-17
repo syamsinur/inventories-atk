@@ -36,16 +36,12 @@ class Item extends Model
         return ! $this->trashed();
     }
 
-    public function canBeForceDeleted(): bool
+   public function canBeForceDeleted(): bool
     {
         $hasDetails = array_key_exists('detail_requests_exists', $this->attributes)
             ? (bool) $this->attributes['detail_requests_exists']
             : $this->detail_requests()->exists();
 
-        $hasLogs = array_key_exists('logs_exists', $this->attributes)
-            ? (bool) $this->attributes['logs_exists']
-            : $this->logs()->exists();
-
-        return ! $hasDetails && ! $hasLogs;
+        return ! $hasDetails;
     }
 }
