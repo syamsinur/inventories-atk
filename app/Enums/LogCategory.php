@@ -10,6 +10,7 @@ enum LogCategory: string implements HasColor, HasLabel
     case Masuk = 'masuk';
     case Keluar = 'keluar';
     case Ditolak = 'ditolak';
+    case Dihapus = 'dihapus';
 
     public function getLabel(): string
     {
@@ -17,6 +18,7 @@ enum LogCategory: string implements HasColor, HasLabel
             self::Masuk => 'Masuk',
             self::Keluar => 'Keluar',
             self::Ditolak => 'Ditolak',
+            self::Dihapus => 'Dihapus',
         };
     }
 
@@ -26,6 +28,7 @@ enum LogCategory: string implements HasColor, HasLabel
             self::Masuk => 'success',
             self::Keluar => 'danger',
             self::Ditolak => 'warning',
+            self::Dihapus => 'gray',
         };
     }
 }

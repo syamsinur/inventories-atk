@@ -53,7 +53,7 @@ class ItemPolicy
 
     public function forceDelete(User $user, Item $item): bool
     {
-        // Hapus permanen dilarang jika barang sudah memiliki riwayat permintaan atau log mutasi.
+        // Hapus permanen hanya diizinkan pada barang terhapus yang belum memiliki riwayat permintaan.
         return $user->isAdmin() && $item->trashed() && $item->canBeForceDeleted();
     }
 

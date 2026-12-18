@@ -26,6 +26,7 @@ class StockMutationService
 
         return LogRequest::create([
             'item_id' => $item->id,
+            ...$this->extractItemSnapshot($item),
             'user_id' => $userId ?? auth()->id(),
             'request_id' => null,
             'category' => LogCategory::Masuk,
@@ -68,6 +69,7 @@ class StockMutationService
 
             return LogRequest::create([
                 'item_id' => $lockedItem->id,
+                ...$this->extractItemSnapshot($lockedItem),
                 'user_id' => $userId ?? auth()->id(),
                 'request_id' => null,
                 'category' => $category,
@@ -144,6 +146,7 @@ class StockMutationService
 
                 LogRequest::create([
                     'item_id' => $item->id,
+                    ...$this->extractItemSnapshot($item),
                     'user_id' => $actorId,
                     'request_id' => $lockedRequest->id,
                     'category' => LogCategory::Keluar,
@@ -198,6 +201,7 @@ class StockMutationService
 
                 LogRequest::create([
                     'item_id' => $detail->item->id,
+                    ...$this->extractItemSnapshot($detail->item),
                     'user_id' => $actorId,
                     'request_id' => $lockedRequest->id,
                     'category' => LogCategory::Ditolak,
@@ -210,6 +214,68 @@ class StockMutationService
 
             return $lockedRequest;
         });
+    }
+
+    /**
+     * Menghapus permanen barang yang belum memiliki riwayat permintaan sekaligus mencatat log penutup.
+     */
+    public function forceDeleteItem(Item $item, ?int $userId = null): bool
+    {
+        return DB::transaction(function () use ($item, $userId): bool {
+            /** @var Item|null $lockedItem */
+            $lockedItem = Item::query()
+                ->withTrashed()
+                ->with('master_item')
+                ->withExists('detail_requests')
+                ->whereKey($item->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedItem === null || ! $lockedItem->canBeForceDeleted()) {
+                return false;
+            }
+
+            $stockBefore = (int) $lockedItem->stock;
+            $snapshot = $this->extractItemSnapshot($lockedItem);
+            $label = $this->formatItemLabel($lockedItem);
+            $message = Str::limit("Barang {$label} dihapus permanen dari daftar barang", 252);
+
+            $deleted = (bool) $lockedItem->forceDelete();
+
+            if (! $deleted) {
+                return false;
+            }
+
+            LogRequest::create([
+                'item_id' => null,
+                ...$snapshot,
+                'user_id' => $userId ?? auth()->id(),
+                'request_id' => null,
+                'category' => LogCategory::Dihapus,
+                'qty' => $stockBefore,
+                'stock_before' => $stockBefore,
+                'stock_after' => 0,
+                'message' => $message,
+            ]);
+
+            return true;
+        });
+    }
+
+    /**
+     * Mengambil snapshot nama, jenis, dan satuan barang agar log tetap utuh walau barang di-force delete.
+     *
+     * @return array{item_name: ?string, item_type: ?string, item_unit: ?string}
+     */
+    private function extractItemSnapshot(Item $item): array
+    {
+        $master = $item->master_item;
+
+        return [
+            'item_name' => $master?->name,
+            'item_type' => $master?->type,
+            'item_unit' => $master?->unit,
+        ];
     }
 
     private function formatItemLabel(Item $item): string

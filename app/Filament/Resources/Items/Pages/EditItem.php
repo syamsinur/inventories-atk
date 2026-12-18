@@ -8,6 +8,7 @@ use App\Services\StockMutationService;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,21 @@ class EditItem extends EditRecord
                 ->visible(fn (): bool => $this->record instanceof Item && $this->record->trashed() && (auth()->user()?->can('restore', $this->record) ?? false))
                 ->before(fn (Item $record) => $record->master_item()->withTrashed()->first()?->restore()),
             ForceDeleteAction::make()
-                ->visible(fn (): bool => auth()->user()?->can('forceDelete', $this->record) ?? false),
+                ->label('Hapus Permanen')
+                ->visible(fn (): bool => auth()->user()?->can('forceDelete', $this->record) ?? false)
+                ->successNotification(
+                    Notification::make()
+                        ->title('Dihapus permanen')
+                        ->body('Data barang berhasil dihapus permanen.')
+                        ->success(),
+                )
+                ->failureNotification(
+                    Notification::make()
+                        ->title('Gagal menghapus permanen')
+                        ->body('Barang ini sudah memiliki riwayat permintaan.')
+                        ->danger(),
+                )
+                ->using(fn (Item $record): bool => app(StockMutationService::class)->forceDeleteItem($record)),
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Items\Tables;
 
 use App\Models\Item;
 use App\Models\User;
+use App\Services\StockMutationService;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
@@ -125,45 +126,19 @@ class ItemsTable
 
                         return $user->can('forceDelete', $record);
                     })
-                    ->using(function (Item $record): bool {
-                        $deleted = false;
-
-                        DB::transaction(function () use ($record, &$deleted): void {
-                            /** @var Item|null $item */
-                            $item = Item::query()
-                                ->withTrashed()
-                                ->withExists(['detail_requests', 'logs'])
-                                ->whereKey($record->getKey())
-                                ->lockForUpdate()
-                                ->first();
-
-                            if (! $item) {
-                                return;
-                            }
-
-                            if (! $item->canBeForceDeleted()) {
-                                Notification::make()
-                                    ->title('Gagal menghapus permanen')
-                                    ->body('Barang ini sudah memiliki riwayat permintaan atau log mutasi.')
-                                    ->danger()
-                                    ->send();
-
-                                return;
-                            }
-
-                            $deleted = $item->forceDelete();
-                        });
-
-                        if ($deleted) {
-                            Notification::make()
-                                ->title('Dihapus permanen')
-                                ->body('Data barang berhasil dihapus permanen.')
-                                ->success()
-                                ->send();
-                        }
-
-                        return $deleted;
-                    }),
+                    ->successNotification(
+                        Notification::make()
+                            ->title('Dihapus permanen')
+                            ->body('Data barang berhasil dihapus permanen.')
+                            ->success(),
+                    )
+                    ->failureNotification(
+                        Notification::make()
+                            ->title('Gagal menghapus permanen')
+                            ->body('Barang ini sudah memiliki riwayat permintaan.')
+                            ->danger(),
+                    )
+                    ->using(fn (Item $record): bool => app(StockMutationService::class)->forceDeleteItem($record)),
             ])
             ->toolbarActions([]);
     }

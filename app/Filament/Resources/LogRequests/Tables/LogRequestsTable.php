@@ -5,7 +5,10 @@ namespace App\Filament\Resources\LogRequests\Tables;
 use App\Enums\LogCategory;
 use App\Models\Item;
 use App\Models\LogRequest;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -17,20 +20,38 @@ class LogRequestsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(
+                fn (Builder $query): Builder => $query->with(['item.master_item', 'request_item', 'user'])
+            )
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Waktu')
                     ->dateTime('d M Y H:i')
                     ->sortable(),
-                TextColumn::make('item.master_item.name')
+                TextColumn::make('item_name')
                     ->label('Nama Barang')
-                    ->searchable()
+                    ->state(fn (LogRequest $record): string => $record->item?->master_item?->name ?? $record->item_name ?? '-')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $subQuery) use ($search): void {
+                            $subQuery
+                                ->where('item_name', 'like', "%{$search}%")
+                                ->orWhereHas('item.master_item', fn (Builder $masterQuery): Builder => $masterQuery->where('name', 'like', "%{$search}%"));
+                        });
+                    })
                     ->sortable(),
-                TextColumn::make('item.master_item.type')
+                TextColumn::make('item_type')
                     ->label('Jenis Barang')
-                    ->searchable(),
-                TextColumn::make('item.master_item.unit')
-                    ->label('Satuan'),
+                    ->state(fn (LogRequest $record): string => $record->item?->master_item?->type ?? $record->item_type ?? '-')
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $subQuery) use ($search): void {
+                            $subQuery
+                                ->where('item_type', 'like', "%{$search}%")
+                                ->orWhereHas('item.master_item', fn (Builder $masterQuery): Builder => $masterQuery->where('type', 'like', "%{$search}%"));
+                        });
+                    }),
+                TextColumn::make('item_unit')
+                    ->label('Satuan')
+                    ->state(fn (LogRequest $record): string => $record->item?->master_item?->unit ?? $record->item_unit ?? '-'),
                 TextColumn::make('category')
                     ->label('Kategori')
                     ->badge()
@@ -57,8 +78,56 @@ class LogRequestsTable
                 TextColumn::make('message')
                     ->label('Keterangan')
                     ->limit(50)
-                    ->tooltip(fn (LogRequest $record): string => $record->message)
-                    ->searchable(),
+                    ->tooltip('Klik untuk melihat keterangan lengkap')
+                    ->extraAttributes(['class' => 'cursor-pointer hover:underline'])
+                    ->searchable()
+                    ->action(
+                        Action::make('viewMessage')
+                            ->modalHeading('Detail Keterangan Log')
+                            ->modalWidth('lg')
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Tutup')
+                            ->schema([
+                                Section::make()
+                                    ->columns(2)
+                                    ->schema([
+                                        TextEntry::make('created_at')
+                                            ->label('Waktu')
+                                            ->dateTime('d M Y H:i'),
+                                        TextEntry::make('category')
+                                            ->label('Kategori')
+                                            ->badge(),
+                                        TextEntry::make('barang')
+                                            ->label('Barang')
+                                            ->state(function (LogRequest $record): string {
+                                                $name = $record->item?->master_item?->name ?? $record->item_name;
+                                                $type = $record->item?->master_item?->type ?? $record->item_type;
+                                                $unit = $record->item?->master_item?->unit ?? $record->item_unit;
+
+                                                if (blank($name)) {
+                                                    return '-';
+                                                }
+
+                                                $label = trim("{$name} {$type}");
+
+                                                return filled($unit) ? "{$label} ({$unit})" : $label;
+                                            }),
+                                        TextEntry::make('user.name')
+                                            ->label('Oleh')
+                                            ->placeholder('-'),
+                                        TextEntry::make('mutasi_stok')
+                                            ->label('Mutasi Stok')
+                                            ->state(fn (LogRequest $record): string => "{$record->stock_before} -> {$record->stock_after} (Jumlah: {$record->qty})"),
+                                        TextEntry::make('request_item.code_request')
+                                            ->label('Kode Permintaan')
+                                            ->placeholder('-'),
+                                        TextEntry::make('message')
+                                            ->label('Keterangan')
+                                            ->columnSpanFull()
+                                            ->copyable(),
+                                    ]),
+                            ]),
+                    ),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
