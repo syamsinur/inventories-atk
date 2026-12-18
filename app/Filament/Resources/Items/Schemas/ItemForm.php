@@ -19,14 +19,15 @@ class ItemForm
             ->components([
                 Select::make('name')
                     ->label('Nama Barang')
-                    ->options(fn (?Item $record) => MasterItem::query()
-                        ->when(
-                            $record?->master_item?->trashed(),
-                            fn (Builder $query): Builder => $query->withTrashed(),
-                        )
-                        ->distinct()
-                        ->orderBy('name')
-                        ->pluck('name', 'name')
+                    ->options(
+                        fn(?Item $record) => MasterItem::query()
+                            ->when(
+                                $record?->master_item?->trashed(),
+                                fn(Builder $query): Builder => $query->withTrashed(),
+                            )
+                            ->distinct()
+                            ->orderBy('name')
+                            ->pluck('name', 'name')
                     )
                     ->searchable()
                     ->live()
@@ -38,7 +39,7 @@ class ItemForm
                             $component->state($record->master_item->name);
                         }
                     })
-                    ->afterStateUpdated(fn (Set $set) => $set('master_items_id', null))
+                    ->afterStateUpdated(fn(Set $set) => $set('master_items_id', null))
                     ->required(),
 
                 Select::make('master_items_id')
@@ -60,11 +61,11 @@ class ItemForm
                                 }
                             })
                             ->withExists([
-                                'items as active_item_exists' => fn (Builder $subQuery): Builder => $subQuery
-                                    ->when($record !== null, fn (Builder $q): Builder => $q->whereKeyNot($record->getKey())),
-                                'items as trashed_item_exists' => fn (Builder $subQuery): Builder => $subQuery
+                                'items as active_item_exists' => fn(Builder $subQuery): Builder => $subQuery
+                                    ->when($record !== null, fn(Builder $q): Builder => $q->whereKeyNot($record->getKey())),
+                                'items as trashed_item_exists' => fn(Builder $subQuery): Builder => $subQuery
                                     ->onlyTrashed()
-                                    ->when($record !== null, fn (Builder $q): Builder => $q->whereKeyNot($record->getKey())),
+                                    ->when($record !== null, fn(Builder $q): Builder => $q->whereKeyNot($record->getKey())),
                             ])
                             ->orderBy('type')
                             ->orderBy('unit')
@@ -85,9 +86,9 @@ class ItemForm
                             ->all();
                     })
                     ->searchable()
-                    ->disableOptionWhen(fn (string $label): bool => str_contains($label, '(Sudah terdaftar)') || str_contains($label, '(Di Data Terhapus)'))
-                    ->disabled(fn (Get $get, string $operation): bool => $operation === 'edit' || blank($get('name')))
-                    ->dehydrated(fn (string $operation): bool => $operation === 'create')
+                    ->disableOptionWhen(fn(string $label): bool => str_contains($label, '(Sudah terdaftar)') || str_contains($label, '(Di Data Terhapus)'))
+                    ->disabled(fn(Get $get, string $operation): bool => $operation === 'edit' || blank($get('name')))
+                    ->dehydrated(fn(string $operation): bool => $operation === 'create')
                     ->required(),
 
                 TextInput::make('stock')
