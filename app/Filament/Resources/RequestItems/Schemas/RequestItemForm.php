@@ -13,6 +13,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Exists;
 
 class RequestItemForm
 {
@@ -82,7 +83,9 @@ class RequestItemForm
                                     ->mapWithKeys(function (Item $item) use ($selectedSiblingIds): array {
                                         $label = "{$item->master_item?->type} ({$item->master_item?->unit}) - Stok: {$item->stock}";
 
-                                        if (in_array($item->id, $selectedSiblingIds, true)) {
+                                        if ((int) $item->stock <= 0) {
+                                            $label .= ' (Stok habis)';
+                                        } elseif (in_array($item->id, $selectedSiblingIds, true)) {
                                             $label .= ' (Sudah dipilih)';
                                         }
 
@@ -93,7 +96,13 @@ class RequestItemForm
                             ->live()
                             ->distinct()
                             ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                            ->exists('items', 'id')
+                            // merge: true agar penonaktifan item duplikat sibling pada baris di atas tetap dipertahankan.
+                            ->disableOptionWhen(fn (string $label): bool => str_contains($label, '(Stok habis)'), merge: true)
+                            ->exists(
+                                table: 'items',
+                                column: 'id',
+                                modifyRuleUsing: fn (Exists $rule): Exists => $rule->whereNull('deleted_at'),
+                            )
                             ->disabled(fn (Get $get): bool => blank($get('name')))
                             ->required(),
                         TextInput::make('qty')
@@ -105,10 +114,13 @@ class RequestItemForm
                                 ? (int) Item::query()->whereKey($get('item_id'))->value('stock')
                                 : null
                             )
+                            ->validationMessages([
+                                'max' => 'Jumlah melebihi stok yang tersedia (:max).',
+                            ])
                             ->default(1)
                             ->extraInputAttributes([
                                 'min' => 1,
-                                'onkeydown' => "if (['-', 'e', 'E'].includes(event.key)) event.preventDefault();",
+                                'onkeydown' => "if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) event.preventDefault();",
                                 'oninput' => "if (this.value !== '' && Number(this.value) < 1) this.value = 1;",
                             ])
                             ->required(),

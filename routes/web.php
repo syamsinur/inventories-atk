@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Arahkan bookmark lama /admin ke root panel agar URL tetap netral untuk semua role.
+Route::redirect('/admin', '/');

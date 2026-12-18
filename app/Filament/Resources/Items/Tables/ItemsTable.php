@@ -74,6 +74,7 @@ class ItemsTable
                     }),
 
                 RestoreAction::make()
+                    ->successNotification(null)
                     ->visible(function (Item $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();

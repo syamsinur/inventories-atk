@@ -21,17 +21,6 @@ use Illuminate\Support\HtmlString;
 
 class MasterItemsTable
 {
-    private static function getTrashedFilterValue(mixed $livewire = null): ?string
-    {
-        if (! is_object($livewire) || ! method_exists($livewire, 'getTableFilterState')) {
-            return null;
-        }
-
-        $value = data_get($livewire->getTableFilterState('trashed'), 'value');
-
-        return is_string($value) && $value !== '' ? $value : null;
-    }
-
     public static function configure(Table $table): Table
     {
         return $table
@@ -72,7 +61,7 @@ class MasterItemsTable
                 TextColumn::make('unit')
                     ->label('Satuan')
                     ->html()
-                    ->state(function (MasterItem $record, $livewire): string {
+                    ->state(function (MasterItem $record): string {
                         $unitColors = [
                             'rim' => ['bg' => '#dcfce7', 'text' => '#166534', 'border' => '#86efac'],
                             'lembar' => ['bg' => '#e0f2fe', 'text' => '#075985', 'border' => '#7dd3fc'],
@@ -85,20 +74,14 @@ class MasterItemsTable
 
                         $defaultColor = ['bg' => '#f3f4f6', 'text' => '#374151', 'border' => '#d1d5db'];
 
-                        $rawState = is_object($livewire) && method_exists($livewire, 'getTableFilterState')
-                            ? $livewire->getTableFilterState('trashed')
-                            : null;
-                        $trashedValue = is_array($rawState) ? ($rawState['value'] ?? null) : $rawState;
-
                         $unitQuery = MasterItem::query()
                             ->withTrashed()
                             ->where('name', $record->name)
                             ->where('type', $record->type)
                             ->orderBy('unit');
 
-                        if ($trashedValue === 'withTrashed') {
-                            // Tampilkan semua satuan (aktif & terhapus)
-                        } elseif ($trashedValue === 'onlyTrashed' || $record->trashed()) {
+                        // Query tabel sudah mengelompokkan baris aktif dan terhapus secara terpisah berdasarkan deleted_at.
+                        if ($record->trashed()) {
                             $unitQuery->onlyTrashed();
                         } else {
                             $unitQuery->withoutTrashed();
@@ -140,8 +123,110 @@ class MasterItemsTable
             ])
             ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
             ->recordActions([
+                // Ubah nama dan jenis seluruh satuan pada grup name + type yang sama secara atomik
+                Action::make('editGroup')
+                    ->label('Ubah')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('warning')
+                    ->visible(function (MasterItem $record): bool {
+                        /** @var User|null $user */
+                        $user = Auth::user();
+
+                        return ! $record->trashed() && ($user?->can('update', $record) ?? false);
+                    })
+                    ->modalHeading(fn (MasterItem $record): string => "Ubah Master Barang — {$record->name} ({$record->type})")
+                    ->schema([
+                        TextInput::make('name')
+                            ->label('Nama Barang')
+                            ->default(fn (MasterItem $record): string => $record->name)
+                            ->maxLength(255)
+                            ->dehydrateStateUsing(fn (?string $state): ?string => $state !== null ? trim($state) : null)
+                            ->required(),
+                        TextInput::make('type')
+                            ->label('Jenis Barang')
+                            ->default(fn (MasterItem $record): string => $record->type)
+                            ->maxLength(255)
+                            ->dehydrateStateUsing(fn (?string $state): ?string => $state !== null ? trim($state) : null)
+                            ->required(),
+                    ])
+                    ->action(function (array $data, MasterItem $record): void {
+                        abort_unless(Auth::user()?->can('update', $record) ?? false, 403);
+
+                        $newName = trim((string) ($data['name'] ?? ''));
+                        $newType = trim((string) ($data['type'] ?? ''));
+
+                        if ($newName === '' || $newType === '') {
+                            Notification::make()
+                                ->title('Data tidak valid')
+                                ->body('Nama barang dan jenis barang tidak boleh kosong.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        if ($newName === $record->name && $newType === $record->type) {
+                            Notification::make()
+                                ->title('Tidak ada perubahan')
+                                ->body('Nama dan jenis barang masih sama.')
+                                ->info()
+                                ->send();
+
+                            return;
+                        }
+
+                        DB::transaction(function () use ($record, $newName, $newType): void {
+                            $groupRecords = MasterItem::query()
+                                ->withTrashed()
+                                ->where('name', $record->name)
+                                ->where('type', $record->type)
+                                ->lockForUpdate()
+                                ->get();
+
+                            if ($groupRecords->isEmpty()) {
+                                return;
+                            }
+
+                            $groupIds = $groupRecords->pluck('id')->all();
+
+                            // Cegah duplikasi kombinasi nama + jenis milik grup lain (termasuk yang terhapus).
+                            $conflictExists = MasterItem::query()
+                                ->withTrashed()
+                                ->whereNotIn('id', $groupIds)
+                                ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($newName)])
+                                ->whereRaw('LOWER(TRIM(type)) = ?', [mb_strtolower($newType)])
+                                ->lockForUpdate()
+                                ->exists();
+
+                            if ($conflictExists) {
+                                Notification::make()
+                                    ->title('Gagal memperbarui')
+                                    ->body("Master barang \"{$newName} ({$newType})\" sudah terdaftar.")
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
+
+                            MasterItem::query()
+                                ->withTrashed()
+                                ->whereIn('id', $groupIds)
+                                ->update([
+                                    'name' => $newName,
+                                    'type' => $newType,
+                                ]);
+
+                            Notification::make()
+                                ->title('Master barang diperbarui')
+                                ->body("Nama dan jenis barang \"{$record->name} ({$record->type})\" berhasil diubah menjadi \"{$newName} ({$newType})\".")
+                                ->success()
+                                ->send();
+                        });
+                    }),
+
                 // Hapus 1 grup penuh = soft-delete semua satuan pada name + type yang sama
                 DeleteAction::make()
+                    ->successNotification(null)
                     ->visible(function (MasterItem $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
@@ -204,6 +289,7 @@ class MasterItemsTable
 
                 // Pulihkan semua satuan terhapus pada name + type yang sama
                 RestoreAction::make()
+                    ->successNotification(null)
                     ->visible(function (MasterItem $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
@@ -242,13 +328,14 @@ class MasterItemsTable
                     }),
 
                 // Hapus permanen seluruh record terhapus pada name + type yang sama
-                // Hapus permanen record terhapus pada name + type yang sama
                 ForceDeleteAction::make()
+                    ->label('Hapus Permanen')
+                    ->successNotification(null)
                     ->visible(function (MasterItem $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
 
-                        if (! ($user?->isAdmin() ?? false)) {
+                        if (! ($user?->isAdmin() ?? false) || ! $record->trashed()) {
                             return false;
                         }
 
@@ -263,7 +350,7 @@ class MasterItemsTable
 
                         return $trashedGroupRecords->isNotEmpty()
                             && $trashedGroupRecords->every(
-                                fn (MasterItem $item): bool => ! (bool) $item->all_items_exists
+                                fn (MasterItem $item): bool => $user->can('forceDelete', $item)
                             );
                     })
                     ->using(function (MasterItem $record): bool {
@@ -358,7 +445,11 @@ class MasterItemsTable
                     ->requiresConfirmation()
                     ->modalHeading(fn (MasterItem $record): string => "Hapus Satuan — {$record->name} ({$record->type})")
                     ->action(function (array $data, MasterItem $record): void {
-                        DB::transaction(function () use ($data, $record): void {
+                        /** @var User|null $user */
+                        $user = Auth::user();
+                        abort_unless($user?->isAdmin() ?? false, 403);
+
+                        DB::transaction(function () use ($data, $record, $user): void {
                             /** @var MasterItem|null $target */
                             $target = MasterItem::query()
                                 ->where('id', $data['master_item_id'])
@@ -377,7 +468,7 @@ class MasterItemsTable
                                 return;
                             }
 
-                            if ($target->items_count > 0) {
+                            if ($target->items_count > 0 || ! $user->can('delete', $target)) {
                                 Notification::make()
                                     ->title('Gagal menghapus satuan')
                                     ->body("Satuan \"{$target->unit}\" sudah digunakan pada data barang.")
@@ -418,6 +509,8 @@ class MasterItemsTable
                             ->maxLength(100),
                     ])
                     ->action(function (array $data, MasterItem $record): void {
+                        abort_unless(Auth::user()?->can('create', MasterItem::class) ?? false, 403);
+
                         $newUnit = trim((string) $data['unit']);
 
                         if ($newUnit === '') {

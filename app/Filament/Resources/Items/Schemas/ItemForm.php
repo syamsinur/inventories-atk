@@ -19,14 +19,20 @@ class ItemForm
             ->components([
                 Select::make('name')
                     ->label('Nama Barang')
-                    ->options(fn () => MasterItem::query()
+                    ->options(fn (?Item $record) => MasterItem::query()
+                        ->when(
+                            $record?->master_item?->trashed(),
+                            fn (Builder $query): Builder => $query->withTrashed(),
+                        )
+                        ->distinct()
                         ->orderBy('name')
                         ->pluck('name', 'name')
-                        ->unique()
                     )
                     ->searchable()
                     ->live()
                     ->dehydrated(false)
+                    // Identitas barang dikunci saat edit agar riwayat stok dan permintaan tetap konsisten.
+                    ->disabledOn('edit')
                     ->afterStateHydrated(function (Select $component, ?string $state, ?Item $record): void {
                         if (blank($state) && $record?->master_item) {
                             $component->state($record->master_item->name);
@@ -53,26 +59,49 @@ class ItemForm
                                     $query->orWhere('id', $record->master_items_id);
                                 }
                             })
+                            ->withExists([
+                                'items as active_item_exists' => fn (Builder $subQuery): Builder => $subQuery
+                                    ->when($record !== null, fn (Builder $q): Builder => $q->whereKeyNot($record->getKey())),
+                                'items as trashed_item_exists' => fn (Builder $subQuery): Builder => $subQuery
+                                    ->onlyTrashed()
+                                    ->when($record !== null, fn (Builder $q): Builder => $q->whereKeyNot($record->getKey())),
+                            ])
                             ->orderBy('type')
                             ->orderBy('unit')
                             ->get()
-                            ->mapWithKeys(fn (MasterItem $item): array => [
-                                $item->id => "{$item->type} - {$item->unit}" . ($item->trashed() ? ' (Terhapus)' : ''),
-                            ])
+                            ->mapWithKeys(function (MasterItem $item): array {
+                                $label = "{$item->type} - {$item->unit}";
+
+                                if ($item->trashed()) {
+                                    $label .= ' (Terhapus)';
+                                } elseif ((bool) $item->active_item_exists) {
+                                    $label .= ' (Sudah terdaftar)';
+                                } elseif ((bool) $item->trashed_item_exists) {
+                                    $label .= ' (Di Data Terhapus)';
+                                }
+
+                                return [$item->id => $label];
+                            })
                             ->all();
                     })
                     ->searchable()
-                    ->unique(table: 'items', column: 'master_items_id', ignoreRecord: true)
-                    ->validationMessages([
-                        'unique' => 'Barang ini sudah terdaftar di Daftar Barang atau berada di Data Terhapus. Silakan pulihkan dari filter Data Terhapus.',
-                    ])
-                    ->disabled(fn (Get $get): bool => blank($get('name')))
+                    ->disableOptionWhen(fn (string $label): bool => str_contains($label, '(Sudah terdaftar)') || str_contains($label, '(Di Data Terhapus)'))
+                    ->disabled(fn (Get $get, string $operation): bool => $operation === 'edit' || blank($get('name')))
+                    ->dehydrated(fn (string $operation): bool => $operation === 'create')
                     ->required(),
 
                 TextInput::make('stock')
                     ->label('Stok')
                     ->numeric()
+                    ->integer()
+                    ->minValue(0)
                     ->default(0)
+                    ->extraInputAttributes([
+                        'min' => 0,
+                        'step' => 1,
+                        'onkeydown' => "if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) event.preventDefault();",
+                        'oninput' => "if (this.value !== '' && Number(this.value) < 0) this.value = 0;",
+                    ])
                     ->required(),
             ])
             ->columns(1);

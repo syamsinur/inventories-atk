@@ -21,12 +21,8 @@ class EditItem extends EditRecord
     {
         return DB::transaction(function () use ($record, $data): Model {
             /** @var Item $record */
+            // Edit Daftar Barang dikhususkan untuk koreksi stok (defense in depth terhadap perubahan relasi).
             $newStock = (int) ($data['stock'] ?? $record->stock);
-            unset($data['stock']);
-
-            if ($data !== []) {
-                $record->update($data);
-            }
 
             app(StockMutationService::class)->adjustStock($record, $newStock);
 

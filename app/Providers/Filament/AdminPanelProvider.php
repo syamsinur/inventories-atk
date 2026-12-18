@@ -27,7 +27,8 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->path('admin')
+            ->path('')
+            ->brandName('Inventaris ATK')
             ->login(Login::class)
             ->colors([
                 'primary' => Color::Amber,
