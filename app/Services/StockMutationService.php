@@ -81,9 +81,14 @@ class StockMutationService
         });
     }
 
-    public function approveRequest(RequestItem $requestItem, ?int $reviewerId = null): RequestItem
+    /**
+     * Menyetujui permintaan secara penuh atau sebagian.
+     *
+     * @param  array<int, int|string>  $approvedQuantities  Map [detail_request_id => approved_qty]
+     */
+    public function approveRequest(RequestItem $requestItem, ?int $reviewerId = null, array $approvedQuantities = []): RequestItem
     {
-        return DB::transaction(function () use ($requestItem, $reviewerId): RequestItem {
+        return DB::transaction(function () use ($requestItem, $reviewerId, $approvedQuantities): RequestItem {
             $lockedRequest = RequestItem::query()
                 ->with('details')
                 ->lockForUpdate()
@@ -91,6 +96,11 @@ class StockMutationService
 
             if (! $lockedRequest->isPending()) {
                 throw new RuntimeException('Permintaan sudah diproses sebelumnya.');
+            }
+
+            if ($lockedRequest->isScheduledForFuture()) {
+                $availableDate = $lockedRequest->requested_date->translatedFormat('d M Y');
+                throw new RuntimeException("Permintaan terjadwal untuk {$availableDate}. Baru dapat disetujui mulai tanggal tersebut.");
             }
 
             if ($lockedRequest->details->isEmpty()) {
@@ -112,6 +122,9 @@ class StockMutationService
                 ->get()
                 ->keyBy('id');
 
+            $resolvedApprovals = [];
+            $totalApproved = 0;
+
             foreach ($lockedRequest->details as $detail) {
                 $item = $items->get($detail->item_id);
 
@@ -119,15 +132,40 @@ class StockMutationService
                     throw new RuntimeException("Barang dengan ID {$detail->item_id} tidak ditemukan.");
                 }
 
-                if ($item->trashed()) {
-                    $label = $this->formatItemLabel($item);
-                    throw new RuntimeException("Barang {$label} sudah dihapus/dinonaktifkan sehingga tidak dapat disetujui.");
+                $requestedQty = (int) $detail->qty;
+                $rawApproved = array_key_exists($detail->id, $approvedQuantities)
+                    ? $approvedQuantities[$detail->id]
+                    : $requestedQty;
+
+                if (! is_numeric($rawApproved) || (int) $rawApproved != $rawApproved) {
+                    throw new RuntimeException('Jumlah yang disetujui harus berupa bilangan bulat.');
                 }
 
-                if ((int) $item->stock < (int) $detail->qty) {
+                $approvedQty = (int) $rawApproved;
+
+                if ($approvedQty < 0 || $approvedQty > $requestedQty) {
                     $label = $this->formatItemLabel($item);
-                    throw new RuntimeException("Stok {$label} tidak mencukupi (tersedia: {$item->stock}, diminta: {$detail->qty}).");
+                    throw new RuntimeException("Jumlah disetujui untuk {$label} harus antara 0 sampai {$requestedQty}.");
                 }
+
+                if ($approvedQty > 0) {
+                    if ($item->trashed()) {
+                        $label = $this->formatItemLabel($item);
+                        throw new RuntimeException("Barang {$label} sudah dihapus/dinonaktifkan sehingga tidak dapat disetujui.");
+                    }
+
+                    if ((int) $item->stock < $approvedQty) {
+                        $label = $this->formatItemLabel($item);
+                        throw new RuntimeException("Stok {$label} tidak mencukupi (tersedia: {$item->stock}, disetujui: {$approvedQty}).");
+                    }
+                }
+
+                $resolvedApprovals[$detail->id] = $approvedQty;
+                $totalApproved += $approvedQty;
+            }
+
+            if ($totalApproved <= 0) {
+                throw new RuntimeException('Minimal satu barang harus memiliki jumlah disetujui lebih dari 0. Gunakan tombol Reject jika ingin menolak seluruh permintaan.');
             }
 
             $actorId = $reviewerId ?? auth()->id();
@@ -136,13 +174,40 @@ class StockMutationService
                 /** @var Item $item */
                 $item = $items->get($detail->item_id);
                 $stockBefore = (int) $item->stock;
-                $qty = (int) $detail->qty;
-                $stockAfter = $stockBefore - $qty;
+                $requestedQty = (int) $detail->qty;
+                $approvedQty = $resolvedApprovals[$detail->id];
+                $label = $this->formatItemLabel($item);
 
+                $detail->approved_qty = $approvedQty;
+                $detail->save();
+
+                if ($approvedQty === 0) {
+                    // Catat item yang tidak disetujui (0) pada persetujuan sebagian agar riwayat tetap transparan.
+                    LogRequest::create([
+                        'item_id' => $item->id,
+                        ...$this->extractItemSnapshot($item),
+                        'user_id' => $actorId,
+                        'request_id' => $lockedRequest->id,
+                        'category' => LogCategory::Ditolak,
+                        'qty' => $requestedQty,
+                        'stock_before' => $stockBefore,
+                        'stock_after' => $stockBefore,
+                        'message' => Str::limit(
+                            "Permintaan {$label} sebanyak {$requestedQty} untuk {$lockedRequest->code_request} tidak disetujui (0 dari {$requestedQty})",
+                            252,
+                        ),
+                    ]);
+
+                    continue;
+                }
+
+                $stockAfter = $stockBefore - $approvedQty;
                 $item->stock = $stockAfter;
                 $item->save();
 
-                $label = $this->formatItemLabel($item);
+                $message = $approvedQty < $requestedQty
+                    ? "Barang {$label} keluar sebanyak {$approvedQty} untuk {$lockedRequest->code_request} (disetujui sebagian: {$approvedQty} dari {$requestedQty})"
+                    : "Barang {$label} keluar sebanyak {$approvedQty} untuk {$lockedRequest->code_request}";
 
                 LogRequest::create([
                     'item_id' => $item->id,
@@ -150,10 +215,10 @@ class StockMutationService
                     'user_id' => $actorId,
                     'request_id' => $lockedRequest->id,
                     'category' => LogCategory::Keluar,
-                    'qty' => $qty,
+                    'qty' => $approvedQty,
                     'stock_before' => $stockBefore,
                     'stock_after' => $stockAfter,
-                    'message' => "Barang {$label} keluar sebanyak {$qty} untuk {$lockedRequest->code_request}",
+                    'message' => Str::limit($message, 252),
                 ]);
             }
 

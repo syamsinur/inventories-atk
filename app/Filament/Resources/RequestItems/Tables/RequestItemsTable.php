@@ -11,8 +11,12 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -36,10 +40,16 @@ class RequestItemsTable
                     ->label('Kode Permintaan')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('created_at')
-                    ->label('Tanggal')
-                    ->dateTime('d M Y H:i')
+                TextColumn::make('requested_date')
+                    ->label('Tgl Kebutuhan')
+                    ->date('d M Y')
+                    ->description(fn (RequestItem $record): ?string => $record->isPending() && $record->isScheduledForFuture() ? 'Terjadwal' : null)
                     ->sortable(),
+                TextColumn::make('created_at')
+                    ->label('Tgl Pengajuan')
+                    ->dateTime('d M Y H:i')
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('user.name')
                     ->label('Pengaju')
                     ->placeholder('-')
@@ -48,14 +58,17 @@ class RequestItemsTable
                 TextColumn::make('barang_diminta')
                     ->label('Barang Diminta')
                     ->state(fn (RequestItem $record): array => $record->details
-                        ->map(function (DetailRequest $detail): string {
+                        ->map(function (DetailRequest $detail) use ($record): string {
                             $master = $detail->item?->master_item;
+                            $qtyLabel = ($record->status === RequestStatus::Approved && $detail->approved_qty !== null && $detail->approved_qty !== $detail->qty)
+                                ? "{$detail->approved_qty}/{$detail->qty}"
+                                : (string) $detail->qty;
 
                             if ($master === null) {
-                                return "Item #{$detail->item_id} -> {$detail->qty}";
+                                return "Item #{$detail->item_id} -> {$qtyLabel}";
                             }
 
-                            return "{$master->name} {$master->type} -> {$detail->qty} {$master->unit}";
+                            return "{$master->name} {$master->type} -> {$qtyLabel} {$master->unit}";
                         })
                         ->all()
                     )
@@ -102,8 +115,27 @@ class RequestItemsTable
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options(RequestStatus::class),
+                Filter::make('requested_date')
+                    ->label('Tanggal Kebutuhan')
+                    ->form([
+                        DatePicker::make('from')
+                            ->label('Dari Tanggal'),
+                        DatePicker::make('until')
+                            ->label('Sampai Tanggal'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['from'] ?? null,
+                                fn (Builder $query, string $date): Builder => $query->whereDate('requested_date', '>=', $date),
+                            )
+                            ->when(
+                                $data['until'] ?? null,
+                                fn (Builder $query, string $date): Builder => $query->whereDate('requested_date', '<=', $date),
+                            );
+                    }),
                 Filter::make('created_at')
-                    ->label('Tanggal')
+                    ->label('Tanggal Pengajuan')
                     ->form([
                         DatePicker::make('from')
                             ->label('Dari Tanggal'),
@@ -132,20 +164,98 @@ class RequestItemsTable
                     ->label('Approve')
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Setujui Permintaan Barang')
-                    ->modalDescription(fn (RequestItem $record): string => "Setujui permintaan {$record->code_request}? Stok barang terkait akan otomatis dikurangi dan dicatat di Log Barang.")
+                    ->modalWidth('3xl')
+                    ->modalHeading(fn (RequestItem $record): string => "Setujui Permintaan {$record->code_request}")
+                    ->modalDescription('Sesuaikan jumlah yang disetujui untuk tiap barang (boleh lebih kecil dari jumlah diminta).')
                     ->modalSubmitActionLabel('Ya, Setujui')
                     ->visible(fn (RequestItem $record): bool => auth()->user()?->can('approve', $record) ?? false)
-                    ->action(function (RequestItem $record, Component $livewire): void {
+                    ->disabled(fn (RequestItem $record): bool => $record->isScheduledForFuture())
+                    ->tooltip(fn (RequestItem $record): ?string => $record->isScheduledForFuture()
+                        ? 'Baru dapat disetujui mulai '.$record->requested_date->translatedFormat('d M Y')
+                        : null
+                    )
+                    ->fillForm(fn (RequestItem $record): array => [
+                        'approvals' => $record->details
+                            ->map(function (DetailRequest $detail): array {
+                                $master = $detail->item?->master_item;
+                                $stock = (int) ($detail->item?->stock ?? 0);
+                                $requested = (int) $detail->qty;
+                                $label = $master !== null
+                                    ? "{$master->name} {$master->type} ({$master->unit})"
+                                    : "Item #{$detail->item_id}";
+
+                                return [
+                                    'detail_id' => $detail->id,
+                                    'item_label' => $label,
+                                    'requested_qty' => $requested,
+                                    'available_stock' => $stock,
+                                    // Default otomatis diset ke jumlah maksimal yang bisa dipenuhi stok saat ini.
+                                    'approved_qty' => min($requested, $stock),
+                                ];
+                            })
+                            ->values()
+                            ->all(),
+                    ])
+                    ->schema([
+                        Repeater::make('approvals')
+                            ->label('Daftar Barang yang Disetujui')
+                            ->addable(false)
+                            ->deletable(false)
+                            ->reorderable(false)
+                            ->columns(4)
+                            ->schema([
+                                Hidden::make('detail_id')
+                                    ->required(),
+                                TextInput::make('item_label')
+                                    ->label('Barang')
+                                    ->disabled()
+                                    ->dehydrated(false)
+                                    ->columnSpan(1),
+                                TextInput::make('requested_qty')
+                                    ->label('Diminta')
+                                    ->disabled()
+                                    ->dehydrated(false),
+                                TextInput::make('available_stock')
+                                    ->label('Stok')
+                                    ->disabled()
+                                    ->dehydrated(false),
+                                TextInput::make('approved_qty')
+                                    ->label('Disetujui')
+                                    ->numeric()
+                                    ->integer()
+                                    ->minValue(0)
+                                    ->maxValue(fn (Get $get): int => min((int) $get('requested_qty'), (int) $get('available_stock')))
+                                    ->extraInputAttributes([
+                                        'min' => 0,
+                                        'step' => 1,
+                                        'onkeydown' => "if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) event.preventDefault();",
+                                        'oninput' => "if (this.value !== '' && Number(this.value) < 0) this.value = 0;",
+                                    ])
+                                    ->required(),
+                            ]),
+                    ])
+                    ->action(function (RequestItem $record, array $data, Component $livewire): void {
                         abort_unless(auth()->user()?->can('approve', $record), 403);
 
+                        $approvedMap = [];
+
+                        foreach ($data['approvals'] ?? [] as $row) {
+                            if (isset($row['detail_id'])) {
+                                $approvedMap[(int) $row['detail_id']] = (int) ($row['approved_qty'] ?? 0);
+                            }
+                        }
+
                         try {
-                            app(StockMutationService::class)->approveRequest($record);
+                            $approvedRequest = app(StockMutationService::class)->approveRequest($record, approvedQuantities: $approvedMap);
+                            $approvedRequest->load('details');
+                            $isPartial = $approvedRequest->details->contains(
+                                fn (DetailRequest $detail): bool => $detail->approved_qty !== null && $detail->approved_qty < $detail->qty
+                            );
+
                             $livewire->dispatch('refresh-sidebar');
 
                             Notification::make()
-                                ->title('Permintaan disetujui')
+                                ->title($isPartial ? 'Permintaan disetujui sebagian' : 'Permintaan disetujui')
                                 ->body("Permintaan {$record->code_request} berhasil disetujui dan stok telah diperbarui.")
                                 ->success()
                                 ->send();

@@ -19,6 +19,7 @@ class CreateRequestItem extends CreateRecord
 
         $data['user_id'] = auth()->id();
         $data['status'] = RequestStatus::Pending->value;
+        $data['requested_date'] = $data['requested_date'] ?? today()->toDateString();
 
         return $data;
     }

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['request_id', 'item_id', 'qty'])]
+#[Fillable(['request_id', 'item_id', 'qty', 'approved_qty'])]
 class DetailRequest extends Model
 {
     /**
@@ -18,6 +18,7 @@ class DetailRequest extends Model
     {
         return [
             'qty' => 'integer',
+            'approved_qty' => 'integer',
         ];
     }
 

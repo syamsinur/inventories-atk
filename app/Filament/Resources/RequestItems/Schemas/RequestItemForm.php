@@ -5,6 +5,8 @@ namespace App\Filament\Resources\RequestItems\Schemas;
 use App\Models\DetailRequest;
 use App\Models\Item;
 use App\Models\MasterItem;
+use App\Models\RequestItem;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -26,6 +28,17 @@ class RequestItemForm
                     ->disabled()
                     ->dehydrated(false)
                     ->hiddenOn('create'),
+                DatePicker::make('requested_date')
+                    ->label('Tanggal Kebutuhan')
+                    ->helperText('Pilih hari ini jika dibutuhkan segera, atau pilih tanggal mendatang untuk menjadwalkan permintaan.')
+                    ->displayFormat('d M Y')
+                    ->default(fn () => today())
+                    // Cegah penjadwalan mundur saat buat baru, tanpa memblokir edit permintaan pending yang sudah lewat tanggal.
+                    ->minDate(fn (?RequestItem $record) => $record?->requested_date !== null && $record->requested_date->lt(today())
+                        ? $record->requested_date
+                        : today()
+                    )
+                    ->required(),
                 Repeater::make('details')
                     ->label('Barang Diminta')
                     ->helperText('Barang yang sama tidak dapat dipilih dua kali dalam satu permintaan, ubah kolom Jumlah jika ingin menambah.')

@@ -27,6 +27,10 @@ class RequestItemInfolist
                         TextEntry::make('user.name')
                             ->label('Pengaju')
                             ->placeholder('-'),
+                        TextEntry::make('requested_date')
+                            ->label('Tanggal Kebutuhan')
+                            ->date('d M Y')
+                            ->placeholder('-'),
                         TextEntry::make('created_at')
                             ->label('Tanggal Pengajuan')
                             ->dateTime('d M Y H:i'),
@@ -58,6 +62,7 @@ class RequestItemInfolist
                                 TableColumn::make('Jenis Barang'),
                                 TableColumn::make('Satuan'),
                                 TableColumn::make('Jumlah Diminta'),
+                                TableColumn::make('Jumlah Disetujui'),
                                 TableColumn::make('Stok Saat Ini'),
                             ])
                             ->schema([
@@ -66,6 +71,9 @@ class RequestItemInfolist
                                 TextEntry::make('item.master_item.unit'),
                                 TextEntry::make('qty')
                                     ->numeric(),
+                                TextEntry::make('approved_qty')
+                                    ->numeric()
+                                    ->placeholder('-'),
                                 TextEntry::make('item.stock')
                                     ->numeric(),
                             ]),

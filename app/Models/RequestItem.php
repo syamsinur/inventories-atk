@@ -13,6 +13,7 @@ use RuntimeException;
 #[Fillable([
     'code_request',
     'user_id',
+    'requested_date',
     'keperluan',
     'status',
     'reviewed_by',
@@ -34,6 +35,7 @@ class RequestItem extends Model
     protected function casts(): array
     {
         return [
+            'requested_date' => 'date',
             'status' => RequestStatus::class,
             'reviewed_at' => 'datetime',
         ];
@@ -42,6 +44,22 @@ class RequestItem extends Model
     public function isPending(): bool
     {
         return $this->status === RequestStatus::Pending;
+    }
+
+    /**
+     * Mengecek apakah tanggal kebutuhan permintaan dijadwalkan setelah hari ini.
+     */
+    public function isScheduledForFuture(): bool
+    {
+        return $this->requested_date !== null && $this->requested_date->copy()->startOfDay()->gt(today());
+    }
+
+    /**
+     * Mengecek apakah permintaan masih pending dan sudah memasuki tanggal kebutuhan.
+     */
+    public function canBeApprovedNow(): bool
+    {
+        return $this->isPending() && ! $this->isScheduledForFuture();
     }
 
     // relation to user
@@ -83,6 +101,10 @@ class RequestItem extends Model
 
             if (blank($model->status)) {
                 $model->status = RequestStatus::Pending;
+            }
+
+            if (blank($model->requested_date)) {
+                $model->requested_date = today();
             }
 
             if (filled($model->code_request)) {

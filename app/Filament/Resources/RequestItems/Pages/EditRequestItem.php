@@ -21,7 +21,7 @@ class EditRequestItem extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return Arr::only($data, ['keperluan']);
+        return Arr::only($data, ['requested_date', 'keperluan']);
     }
 
     // redirect
