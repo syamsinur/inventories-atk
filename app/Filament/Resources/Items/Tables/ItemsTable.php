@@ -5,12 +5,16 @@ namespace App\Filament\Resources\Items\Tables;
 use App\Models\Item;
 use App\Models\User;
 use App\Services\StockMutationService;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +27,9 @@ class ItemsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->extraAttributes(['class' => 'table-toolbar-split'])
+            ->searchPlaceholder('Cari nama, jenis, atau satuan...')
+            ->filtersTriggerAction(fn (Action $action): Action => $action->button()->label('Filter'))
             ->modifyQueryUsing(
                 fn (Builder $query): Builder => $query
                     ->with('master_item')
@@ -40,14 +47,39 @@ class ItemsTable
                     ->sortable(),
 
                 TextColumn::make('master_item.unit')
-                    ->label('Satuan'),
+                    ->label('Satuan')
+                    ->searchable(),
 
                 TextColumn::make('stock')
                     ->label('Stok')
+                    ->numeric()
+                    ->badge()
+                    ->color(fn (int $state): string => match (true) {
+                        $state === 0 => 'danger',
+                        $state <= 5 => 'warning',
+                        default => 'success',
+                    })
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('stock_status')
+                    ->label('Status Stok')
+                    ->placeholder('Semua Stok')
+                    ->options([
+                        'low' => 'Stok Menipis (≤ 5)',
+                        'out' => 'Stok Habis (0)',
+                        'available' => 'Tersedia (> 0)',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'low' => $query->where('stock', '<=', 5),
+                            'out' => $query->where('stock', 0),
+                            'available' => $query->where('stock', '>', 0),
+                            default => $query,
+                        };
+                    }),
                 TrashedFilter::make()
+                    ->label('Status Data')
                     ->visible(function (): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
@@ -56,8 +88,64 @@ class ItemsTable
                     }),
             ])
             ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
+            ->recordActionsAlignment('center')
             ->recordActions([
+                Action::make('addStock')
+                    ->label('Tambah Stok')
+                    ->iconButton()
+                    ->icon('heroicon-o-plus-circle')
+                    ->color('success')
+                    ->tooltip('Tambah Stok')
+                    ->visible(function (Item $record): bool {
+                        /** @var User|null $user */
+                        $user = Auth::user();
+
+                        return ! $record->trashed() && ($user?->can('update', $record) ?? false);
+                    })
+                    ->modalWidth('md')
+                    ->modalHeading(fn (Item $record): string => 'Tambah Stok — '.trim("{$record->master_item?->name} {$record->master_item?->type}"))
+                    ->modalDescription(fn (Item $record): string => "Stok saat ini: {$record->stock} {$record->master_item?->unit}.")
+                    ->modalSubmitActionLabel('Simpan Penambahan')
+                    ->schema([
+                        TextInput::make('qty')
+                            ->label('Jumlah Tambah')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->suffix(fn (Item $record): ?string => $record->master_item?->unit)
+                            ->extraInputAttributes([
+                                'min' => 1,
+                                'step' => 1,
+                                'onkeydown' => "if (['-', '+', 'e', 'E', '.', ','].includes(event.key)) event.preventDefault();",
+                                'oninput' => "if (this.value !== '' && Number(this.value) < 1) this.value = 1;",
+                            ])
+                            ->required(),
+                        Textarea::make('note')
+                            ->label('Catatan (Opsional)')
+                            ->placeholder('Contoh: Pengadaan ATK bulan Desember / Restock gudang')
+                            ->rows(2)
+                            ->maxLength(150),
+                    ])
+                    ->action(function (array $data, Item $record): void {
+                        abort_unless(Auth::user()?->can('update', $record) ?? false, 403);
+
+                        $addedQty = (int) $data['qty'];
+                        app(StockMutationService::class)->addStock($record, $addedQty, note: $data['note'] ?? null);
+
+                        $freshStock = (int) $record->fresh()->stock;
+                        $unit = $record->master_item?->unit;
+
+                        Notification::make()
+                            ->title('Stok berhasil ditambahkan')
+                            ->body("Stok bertambah +{$addedQty} {$unit}. Total stok sekarang: {$freshStock} {$unit}.")
+                            ->success()
+                            ->send();
+                    }),
                 EditAction::make()
+                    ->iconButton()
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('warning')
+                    ->tooltip('Ubah Stok')
                     ->visible(function (Item $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
@@ -66,6 +154,9 @@ class ItemsTable
                     }),
 
                 DeleteAction::make()
+                    ->iconButton()
+                    ->icon('heroicon-o-trash')
+                    ->tooltip('Hapus')
                     ->visible(function (Item $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();
@@ -74,6 +165,9 @@ class ItemsTable
                     }),
 
                 RestoreAction::make()
+                    ->iconButton()
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->tooltip('Pulihkan')
                     ->successNotification(null)
                     ->visible(function (Item $record): bool {
                         /** @var User|null $user */
@@ -117,6 +211,9 @@ class ItemsTable
 
                 ForceDeleteAction::make()
                     ->label('Hapus Permanen')
+                    ->iconButton()
+                    ->icon('heroicon-o-trash')
+                    ->tooltip('Hapus Permanen')
                     ->visible(function (Item $record): bool {
                         /** @var User|null $user */
                         $user = Auth::user();

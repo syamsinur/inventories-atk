@@ -76,7 +76,49 @@ class StockMutationService
                 'qty' => $qty,
                 'stock_before' => $stockBefore,
                 'stock_after' => $newStock,
-                'message' => $message,
+                'message' => Str::limit($message, 252),
+            ]);
+        });
+    }
+
+    /**
+     * Menambahkan stok secara inkremental (+qty) dalam transaksi terkunci agar aman dari race condition.
+     */
+    public function addStock(Item $item, int $qty, ?int $userId = null, ?string $note = null): LogRequest
+    {
+        if ($qty <= 0) {
+            throw new InvalidArgumentException('Jumlah penambahan stok harus lebih dari 0.');
+        }
+
+        return DB::transaction(function () use ($item, $qty, $userId, $note): LogRequest {
+            $lockedItem = Item::query()
+                ->with('master_item')
+                ->lockForUpdate()
+                ->findOrFail($item->id);
+
+            $stockBefore = (int) $lockedItem->stock;
+            $stockAfter = $stockBefore + $qty;
+
+            $lockedItem->stock = $stockAfter;
+            $lockedItem->save();
+
+            $label = $this->formatItemLabel($lockedItem);
+            $message = "Stok {$label} ditambah sebanyak {$qty} ({$stockBefore} -> {$stockAfter})";
+
+            if (filled($note)) {
+                $message .= ' - '.trim($note);
+            }
+
+            return LogRequest::create([
+                'item_id' => $lockedItem->id,
+                ...$this->extractItemSnapshot($lockedItem),
+                'user_id' => $userId ?? auth()->id(),
+                'request_id' => null,
+                'category' => LogCategory::Masuk,
+                'qty' => $qty,
+                'stock_before' => $stockBefore,
+                'stock_after' => $stockAfter,
+                'message' => Str::limit($message, 252),
             ]);
         });
     }

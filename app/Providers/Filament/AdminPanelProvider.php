@@ -11,6 +11,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -18,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -56,6 +58,28 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            // Utility CSS agar toolbar tabel dengan class .table-toolbar-split menaruh Cari di kiri dan Filter di kanan.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): HtmlString => new HtmlString(<<<'HTML'
+                    <style>
+                        .table-toolbar-split .fi-ta-header-toolbar > :nth-child(1):not(:has(button, a, select, input)) {
+                            display: none;
+                        }
+
+                        .table-toolbar-split .fi-ta-header-toolbar > :nth-child(2) {
+                            margin-inline-start: 0 !important;
+                            width: 100%;
+                            justify-content: space-between;
+                        }
+
+                        .table-toolbar-split .fi-ta-search-field {
+                            flex: 1 1 260px;
+                            max-width: 360px;
+                        }
+                    </style>
+                HTML),
+            );
     }
 }

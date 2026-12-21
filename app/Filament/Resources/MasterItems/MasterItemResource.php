@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\MasterItems;
 
 use App\Filament\Resources\MasterItems\Pages\CreateMasterItem;
-use App\Filament\Resources\MasterItems\Pages\EditMasterItem;
 use App\Filament\Resources\MasterItems\Pages\ListMasterItems;
 use App\Filament\Resources\MasterItems\Schemas\MasterItemForm;
 use App\Filament\Resources\MasterItems\Tables\MasterItemsTable;
@@ -65,7 +64,6 @@ class MasterItemResource extends Resource
         return [
             'index' => ListMasterItems::route('/'),
             'create' => CreateMasterItem::route('/create'),
-            // 'edit' => EditMasterItem::route('/{record}/edit'),
         ];
     }
 }

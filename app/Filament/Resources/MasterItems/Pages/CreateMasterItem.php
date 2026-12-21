@@ -6,49 +6,147 @@ use App\Filament\Resources\MasterItems\MasterItemResource;
 use App\Models\MasterItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class CreateMasterItem extends CreateRecord
 {
     protected static string $resource = MasterItemResource::class;
 
+    private int $createdUnitsCount = 0;
+
     protected function beforeCreate(): void
     {
         $name = trim((string) ($this->data['name'] ?? ''));
         $type = trim((string) ($this->data['type'] ?? ''));
-        $unit = trim((string) ($this->data['unit'] ?? ''));
+        $units = $this->extractUnits($this->data);
 
-        if ($name === '' || $type === '' || $unit === '') {
+        if ($name === '' || $type === '') {
             return;
         }
 
-        // Kunci baris agar pengecekan duplikat kombinasi nama, jenis, dan satuan tetap aman dari race condition.
-        $existing = MasterItem::query()
+        if ($units === []) {
+            Notification::make()
+                ->warning()
+                ->title('Satuan tidak valid')
+                ->body('Masukkan minimal satu satuan yang tidak kosong.')
+                ->send();
+
+            $this->halt();
+        }
+
+        // Ambil seluruh satuan pada grup nama + jenis sekaligus dengan lockForUpdate agar bebas race condition.
+        $existingUnits = MasterItem::query()
             ->withTrashed()
             ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])
             ->whereRaw('LOWER(TRIM(type)) = ?', [mb_strtolower($type)])
-            ->whereRaw('LOWER(TRIM(unit)) = ?', [mb_strtolower($unit)])
             ->lockForUpdate()
-            ->first();
+            ->get()
+            ->keyBy(fn (MasterItem $item): string => mb_strtolower(trim($item->unit)));
 
-        if ($existing === null) {
-            return;
+        $activeConflicts = [];
+        $trashedConflicts = [];
+
+        foreach ($units as $unit) {
+            $key = mb_strtolower($unit);
+
+            if (! $existingUnits->has($key)) {
+                continue;
+            }
+
+            /** @var MasterItem $existing */
+            $existing = $existingUnits->get($key);
+
+            if ($existing->trashed()) {
+                $trashedConflicts[] = $unit;
+            } else {
+                $activeConflicts[] = $unit;
+            }
         }
 
-        if ($existing->trashed()) {
+        if ($activeConflicts !== [] || $trashedConflicts !== []) {
+            $messages = [];
+
+            if ($activeConflicts !== []) {
+                $list = implode(', ', $activeConflicts);
+                $messages[] = "Sudah terdaftar: {$list}.";
+            }
+
+            if ($trashedConflicts !== []) {
+                $list = implode(', ', $trashedConflicts);
+                $messages[] = "Ada di Data Terhapus: {$list} (silakan pulihkan melalui filter Data Terhapus).";
+            }
+
             Notification::make()
                 ->warning()
-                ->title('Master barang ada di Data Terhapus')
-                ->body("Master barang \"{$name} ({$type} - {$unit})\" sudah pernah dibuat dan berada di Data Terhapus. Silakan pulihkan melalui filter Data Terhapus.")
+                ->title('Beberapa satuan sudah ada')
+                ->body("Master barang \"{$name} ({$type})\" — ".implode(' ', $messages))
                 ->send();
-        } else {
-            Notification::make()
-                ->warning()
-                ->title('Master barang sudah terdaftar')
-                ->body("Master barang \"{$name} ({$type} - {$unit})\" sudah terdaftar.")
-                ->send();
+
+            $this->halt();
+        }
+    }
+
+    protected function handleRecordCreation(array $data): Model
+    {
+        $name = trim((string) ($data['name'] ?? ''));
+        $type = trim((string) ($data['type'] ?? ''));
+        $units = $this->extractUnits($data);
+
+        $firstRecord = null;
+        $this->createdUnitsCount = 0;
+
+        foreach ($units as $unit) {
+            $record = MasterItem::query()->create([
+                'name' => $name,
+                'type' => $type,
+                'unit' => $unit,
+            ]);
+
+            $firstRecord ??= $record;
+            $this->createdUnitsCount++;
         }
 
-        $this->halt();
+        return $firstRecord;
+    }
+
+    protected function getCreatedNotificationTitle(): ?string
+    {
+        return $this->createdUnitsCount > 1
+            ? "{$this->createdUnitsCount} satuan master barang berhasil dibuat"
+            : 'Master barang berhasil dibuat';
+    }
+
+    /**
+     * Membersihkan input tag satuan (trim, buang kosong, dan cegah duplikat case-insensitive).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<int, string>
+     */
+    private function extractUnits(array $data): array
+    {
+        $rawUnits = $data['units'] ?? [];
+
+        if (! is_array($rawUnits)) {
+            $rawUnits = [$rawUnits];
+        }
+
+        $uniqueUnits = [];
+
+        foreach ($rawUnits as $rawUnit) {
+            $unit = trim((string) $rawUnit);
+
+            if ($unit === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($unit);
+
+            if (! array_key_exists($key, $uniqueUnits)) {
+                $uniqueUnits[$key] = $unit;
+            }
+        }
+
+        return array_values($uniqueUnits);
     }
 
     // redirect
