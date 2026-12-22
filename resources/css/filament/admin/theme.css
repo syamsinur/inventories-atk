@@ -2,3 +2,25 @@
 
 @source '../../../../app/Filament/**/*';
 @source '../../../views/filament/**/*';
+
+@layer components {
+    .fi-logo-light,
+    .fi-logo-dark {
+        height: 2rem;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+    }
+
+    .fi-logo-dark {
+        display: none;
+    }
+
+    :is(.dark .fi-logo-light) {
+        display: none;
+    }
+
+    :is(.dark .fi-logo-dark) {
+        display: block;
+    }
+}

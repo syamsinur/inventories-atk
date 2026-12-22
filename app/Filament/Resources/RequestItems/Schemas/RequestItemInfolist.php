@@ -36,17 +36,7 @@ class RequestItemInfolist
                             ->dateTime('d M Y H:i'),
                         TextEntry::make('keperluan')
                             ->label('Keperluan')
-                            ->columnSpanFull()
                             ->placeholder('-'),
-                        TextEntry::make('reviewer.name')
-                            ->label('Ditinjau Oleh')
-                            ->placeholder('-')
-                            ->visible(fn (RequestItem $record): bool => ! $record->isPending()),
-                        TextEntry::make('reviewed_at')
-                            ->label('Waktu Tinjau')
-                            ->dateTime('d M Y H:i')
-                            ->placeholder('-')
-                            ->visible(fn (RequestItem $record): bool => ! $record->isPending()),
                         TextEntry::make('rejected_reason')
                             ->label('Alasan Penolakan')
                             ->columnSpanFull()

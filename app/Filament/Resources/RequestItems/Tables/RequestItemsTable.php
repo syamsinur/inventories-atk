@@ -163,7 +163,7 @@ class RequestItemsTable
                     ViewAction::make()
                         ->label('Detail')
                         ->modalHeading(fn (RequestItem $record): string => "Detail Permintaan {$record->code_request}")
-                        ->modalWidth('2xl'),
+                        ->modalWidth('4xl'),
                     Action::make('approve')
                         ->label('Approve')
                         ->icon(Heroicon::OutlinedCheckCircle)
