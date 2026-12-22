@@ -232,7 +232,9 @@ class MasterItemsTable
                             ->required(),
                     ])
                     ->action(function (array $data, MasterItem $record): void {
-                        abort_unless(Auth::user()?->can('update', $record) ?? false, 403);
+                        /** @var User|null $user */
+                        $user = Auth::user();
+                        abort_unless($user?->can('update', $record) ?? false, 403);
 
                         $newName = trim((string) ($data['name'] ?? ''));
                         $newType = trim((string) ($data['type'] ?? ''));
@@ -326,7 +328,10 @@ class MasterItemsTable
                             ->maxLength(100),
                     ])
                     ->action(function (array $data, MasterItem $record): void {
-                        abort_unless(Auth::user()?->can('create', MasterItem::class) ?? false, 403);
+                        /** @var User|null $user */
+                        $user = Auth::user();
+
+                        abort_unless($user?->can('create', MasterItem::class) ?? false, 403);
 
                         $newUnit = trim((string) ($data['unit'] ?? ''));
 
@@ -418,7 +423,10 @@ class MasterItemsTable
                         ];
                     })
                     ->action(function (array $data, MasterItem $record): void {
-                        abort_unless(Auth::user()?->can('update', $record) ?? false, 403);
+                        /** @var User|null $user */
+                        $user = Auth::user();
+
+                        abort_unless($user?->can('update', $record) ?? false, 403);
 
                         $newUnit = trim((string) ($data['unit'] ?? ''));
 
