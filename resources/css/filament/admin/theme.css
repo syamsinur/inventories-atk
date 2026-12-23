@@ -23,4 +23,12 @@
     :is(.dark .fi-logo-dark) {
         display: block;
     }
+
+    .fi-pagination .fi-pagination-item.fi-active .fi-pagination-item-btn {
+        @apply bg-primary-600 hover:bg-primary-600 dark:bg-primary-500 dark:hover:bg-primary-500;
+    }
+
+    .fi-pagination .fi-pagination-item.fi-active .fi-pagination-item-label {
+        @apply font-bold text-white dark:text-gray-950;
+    }
 }

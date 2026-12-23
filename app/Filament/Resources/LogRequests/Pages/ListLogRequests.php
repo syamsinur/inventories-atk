@@ -6,9 +6,13 @@ use App\Enums\LogCategory;
 use App\Filament\Resources\LogRequests\LogRequestResource;
 use App\Models\Item;
 use App\Models\LogRequest;
+use App\Models\User;
+use BackedEnum;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 
 class ListLogRequests extends ListRecords
@@ -72,6 +76,10 @@ class ListLogRequests extends ListRecords
 
     public function openLogDetail(int $logId): void
     {
+        /** @var User|null $user */
+        $user = Auth::user();
+        abort_unless($user?->can('viewAny', LogRequest::class) ?? false, 403);
+
         $this->selectedLogId = $logId;
         $this->dispatch('open-modal', id: 'log-request-detail-modal');
     }
@@ -149,7 +157,11 @@ class ListLogRequests extends ListRecords
             ->when($this->fromDate !== '', fn (Builder $query) => $query->whereDate('created_at', '>=', $this->fromDate))
             ->when($this->untilDate !== '', fn (Builder $query) => $query->whereDate('created_at', '<=', $this->untilDate))
             ->orderByDesc('created_at')
-            ->paginate($this->getTableRecordsPerPage() ?: 10);
+            ->paginate(
+                is_numeric($perPage = $this->getTableRecordsPerPage()) && (int) $perPage > 0
+                    ? (int) $perPage
+                    : 10
+            );
     }
 
     /**
@@ -167,16 +179,17 @@ class ListLogRequests extends ListRecords
         $unit = $record->item?->master_item?->unit ?? $record->item_unit;
 
         $itemLabel = filled($name)
-            ? trim($name . (filled($type) ? " {$type}" : '')) . (filled($unit) ? " ({$unit})" : '')
+            ? trim($name.(filled($type) ? " {$type}" : '')).(filled($unit) ? " ({$unit})" : '')
             : 'Barang dihapus';
 
-        $enum =$record->category instanceof \BackedEnum
+        $enum = $record->category instanceof BackedEnum
             ? $record->category
-            : \App\Enums\LogCategory::tryFrom((string) $record->category);
+            : LogCategory::tryFrom((string) $record->category);
 
         $value = strtolower((string) ($enum?->value ?? $record->category));
-        $label = method_exists($enum, 'getLabel')
-            ? $enum->getLabel() : \Illuminate\Support\Str::headline($value);
+        $label = $enum !== null && method_exists($enum, 'getLabel')
+            ? $enum->getLabel()
+            : Str::headline($value);
 
         return match ($value) {
             'masuk', 'in', 'create' => [
@@ -191,11 +204,17 @@ class ListLogRequests extends ListRecords
                 'tone' => 'danger',
                 'icon' => 'heroicon-m-arrow-long-up',
             ],
-            'penyesuaian', 'adjustment', 'update' => [
+            'ditolak', 'rejected' => [
                 'item_label' => $itemLabel,
                 'category_label' => $label,
                 'tone' => 'warning',
-                'icon' => 'heroicon-m-adjustments-horizontal',
+                'icon' => 'heroicon-m-x-mark',
+            ],
+            'dihapus', 'deleted' => [
+                'item_label' => $itemLabel,
+                'category_label' => $label,
+                'tone' => 'gray',
+                'icon' => 'heroicon-m-trash',
             ],
             default => [
                 'item_label' => $itemLabel,

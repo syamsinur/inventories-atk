@@ -8,7 +8,8 @@
             'success' => ['node' => 'bg-emerald-600 text-white ring-emerald-500/20', 'badge' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-400'],
             'danger'  => ['node' => 'bg-rose-600 text-white ring-rose-500/20',    'badge' => 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-400'],
             'warning' => ['node' => 'bg-amber-500 text-white ring-amber-500/25',   'badge' => 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-400'],
-            'primary' => ['node' => 'bg-amber-600 text-white ring-amber-500/20',   'badge' => 'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300'],
+            'gray'    => ['node' => 'bg-gray-500 text-white ring-gray-500/20',     'badge' => 'bg-gray-100 text-gray-700 ring-gray-500/20 dark:bg-white/10 dark:text-gray-300'],
+            'primary' => ['node' => 'bg-cyan-600 text-white ring-cyan-500/20',     'badge' => 'bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-500/10 dark:text-cyan-400'],
         ];
     @endphp
 
@@ -47,8 +48,12 @@
                         @endforeach
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
-                <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="fromDate" aria-label="Dari Tanggal" /></x-filament::input.wrapper>
-                <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="untilDate" aria-label="Sampai Tanggal" /></x-filament::input.wrapper>
+                <x-filament::input.wrapper prefix="Dari">
+                    <x-filament::input type="date" wire:model.live="fromDate" aria-label="Dari Tanggal" />
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper prefix="Sampai">
+                    <x-filament::input type="date" wire:model.live="untilDate" aria-label="Sampai Tanggal" />
+                </x-filament::input.wrapper>
             </div>
         </div>
 
@@ -59,27 +64,29 @@
                     Belum ada riwayat log barang.
                 </div>
             @else
-                <div class="relative">
-                    @if ($records->count() > 1)
-                        <div
-                            aria-hidden="true"
-                            class="pointer-events-none absolute top-11 bottom-11 left-[4.875rem] w-px -translate-x-1/2 bg-gray-200 dark:bg-white/10 sm:left-[6.125rem]"
-                        ></div>
-                    @endif
-
+                <div>
                     @foreach ($records as $record)
                         @php $meta = $this->getTimelineMeta($record); @endphp
                         @include('filament.resources.log-requests.partials.timeline-row', [
                             'record' => $record,
                             'meta' => $meta,
                             'style' => $tones[$meta['tone']] ?? $tones['primary'],
+                            'isFirst' => $loop->first,
+                            'isLast' => $loop->last,
                         ])
                     @endforeach
                 </div>
             @endif
         </div>
 
-        <div class="border-t border-gray-200 px-4 py-3 dark:border-white/10">{{ $records->links() }}</div>
+        @if ($records->total() > 0)
+            <div class="border-t border-gray-200 px-4 py-3 dark:border-white/10">
+                <x-filament::pagination
+                    :paginator="$records"
+                    :page-options="[10, 25, 50]"
+                />
+            </div>
+        @endif
     </div>
 
     @include('filament.resources.log-requests.partials.detail-modal', [

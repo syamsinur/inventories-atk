@@ -140,11 +140,6 @@ class StockMutationService
                 throw new RuntimeException('Permintaan sudah diproses sebelumnya.');
             }
 
-            if ($lockedRequest->isScheduledForFuture()) {
-                $availableDate = $lockedRequest->requested_date->translatedFormat('d M Y');
-                throw new RuntimeException("Permintaan terjadwal untuk {$availableDate}. Baru dapat disetujui mulai tanggal tersebut.");
-            }
-
             if ($lockedRequest->details->isEmpty()) {
                 throw new RuntimeException('Permintaan tidak memiliki rincian barang.');
             }

@@ -1,5 +1,3 @@
-@props(['log', 'meta'])
-
 <x-filament::modal id="log-request-detail-modal" width="lg">
     <x-slot name="heading">Detail Keterangan Log</x-slot>
 

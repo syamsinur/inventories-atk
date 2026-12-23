@@ -158,6 +158,7 @@ class RequestItemsTable
                     }),
             ])
             ->recordActionsColumnLabel(new HtmlString('<span style="display: block; width: 100%; text-align: center;">Aksi</span>'))
+            ->recordActionsAlignment('center')
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make()
@@ -178,11 +179,6 @@ class RequestItemsTable
 
                             return $user?->can('approve', $record) ?? false;
                         })
-                        ->disabled(fn (RequestItem $record): bool => $record->isScheduledForFuture())
-                        ->tooltip(fn (RequestItem $record): ?string => $record->isScheduledForFuture()
-                            ? 'Baru dapat disetujui mulai '.$record->requested_date->translatedFormat('d M Y')
-                            : null
-                        )
                         ->fillForm(fn (RequestItem $record): array => [
                             'approvals' => $record->details
                                 ->map(function (DetailRequest $detail): array {
@@ -293,6 +289,7 @@ class RequestItemsTable
                         ->visible(function (RequestItem $record): bool {
                             /** @var User|null $user */
                             $user = Auth::user();
+
                             return $user?->can('reject', $record) ?? false;
                         })
                         ->action(function (RequestItem $record, array $data, Component $livewire): void {
@@ -321,12 +318,14 @@ class RequestItemsTable
                         ->visible(function (RequestItem $record): bool {
                             /** @var User|null $user */
                             $user = Auth::user();
+
                             return $user?->can('update', $record) ?? false;
                         }),
                     DeleteAction::make()
                         ->visible(function (RequestItem $record): bool {
                             /** @var User|null $user */
                             $user = Auth::user();
+
                             return $user?->can('delete', $record) ?? false;
                         })
                         ->after(fn (Component $livewire) => $livewire->dispatch('refresh-sidebar')),
@@ -337,7 +336,7 @@ class RequestItemsTable
                     ->size('sm')
                     ->color('gray')
                     ->button(),
-                
+
             ])
             ->toolbarActions([]);
     }

@@ -47,7 +47,7 @@ class RequestItem extends Model
     }
 
     /**
-     * Mengecek apakah tanggal kebutuhan permintaan dijadwalkan setelah hari ini.
+     * Mengecek apakah tanggal kebutuhan permintaan dijadwalkan setelah hari ini (untuk label info).
      */
     public function isScheduledForFuture(): bool
     {
@@ -55,11 +55,11 @@ class RequestItem extends Model
     }
 
     /**
-     * Mengecek apakah permintaan masih pending dan sudah memasuki tanggal kebutuhan.
+     * Mengecek apakah permintaan dapat disetujui (tetap diizinkan kapan saja selama berstatus pending).
      */
     public function canBeApprovedNow(): bool
     {
-        return $this->isPending() && ! $this->isScheduledForFuture();
+        return $this->isPending();
     }
 
     // relation to user
